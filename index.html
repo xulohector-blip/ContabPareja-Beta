@@ -179,7 +179,7 @@ function render(){
   $('#nav').innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</button>`).join('');
   charts.forEach(c=>c.destroy());charts=[];
   const P={home:pHome,movs:pMovs,fix:pFix,ana:pAna,sav:pSav,bank:pBank,set:pSet}[tab]();
-  $('#main').innerHTML=(busy?'<div class="banner">Guardando…</div>':'')+(CFG?'':'<div class="banner">Modo demo: los datos se guardan solo en este móvil. Conecta Firebase en Ajustes para sincronizar.</div>')+(tab==='home'?'<div class="card"><button class="btn g" style="width:100%" disabled>✨ Asistente IA · Próximamente</button></div>':'')+P;
+  $('#main').innerHTML=(busy?'<div class="banner">Guardando…</div>':'')+(CFG?'':'<div class="banner">Modo demo: los datos se guardan solo en este móvil. Conecta Firebase en Ajustes para sincronizar.</div>')+(tab==='home'?'<div class="card"><button class="btn g" style="width:100%" onclick="openAI()">✨ Asistente IA</button></div>':'')+P;
   if(tab==='ana')setTimeout(drawCharts,0);
   if(tab==='movs')list();
  if(busy){document.querySelectorAll('main button,main input,main select,.fab').forEach(e=>e.disabled=true);$('#main').style.pointerEvents='none';}else $('#main').style.pointerEvents='';
@@ -359,6 +359,25 @@ const firebaseConfig = {
  appId: "1:493119072114:web:6c08d36dc25df5b8a41feb"
 };
 CFG=firebaseConfig;
+
+/* ===== Asistente IA: prueba de conexión sin escritura ===== */
+function openAI(){
+ if(!window.firebase?.apps?.length || !firebase.auth().currentUser) return alert('Inicia sesión primero.');
+ const d=document.createElement('div'); d.className='md';
+ d.innerHTML=`<div class="sheet"><h3>✨ Asistente IA · Beta</h3><p class="mu">Prueba con movimientos ficticios. No envíes extractos, nombres, IBAN ni datos bancarios reales. Esta versión no registra movimientos.</p><label>Mensaje<textarea rows="5" placeholder="Ejemplo: Clasifica una compra ficticia de 25 euros en un supermercado"></textarea></label><div class="f2"><button class="btn" data-send>Consultar</button><button class="btn g" data-close>Cerrar</button></div><p data-result style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></p></div>`;
+ document.body.appendChild(d);
+ const send=d.querySelector('[data-send]'), result=d.querySelector('[data-result]');
+ const close=()=>d.remove(); d.querySelector('[data-close]').onclick=close; d.onclick=e=>{if(e.target===d)close()};
+ send.onclick=async()=>{
+  const texto=d.querySelector('textarea').value.trim(); if(!texto||texto.length>20000){result.textContent='Introduce un mensaje de hasta 20.000 caracteres.';return;}
+  send.disabled=true;result.textContent='Consultando…';
+  try{const user=firebase.auth().currentUser;if(!user)throw Error('Inicia sesión primero.');const token=await user.getIdToken();
+   const r=await fetch('https://contabpareja-beta.besutuba.workers.dev/',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({texto})});
+   const j=await r.json();if(!r.ok)throw Error(j.error||('HTTP '+r.status));if(typeof j.respuesta!=='string'||!j.respuesta.trim())throw Error('Respuesta vacía o inesperada.');result.textContent=j.respuesta;
+  }catch(e){result.textContent='No se pudo completar la consulta: '+e.message;}finally{send.disabled=false;}
+ };
+}
+
   boot();
 </script>
 </body>
