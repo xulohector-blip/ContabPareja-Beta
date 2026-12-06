@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta</title>
+<title>ContabPareja Beta 42 · Avisos y trazabilidad</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -41,10 +41,10 @@ input[type=checkbox]{width:auto}
 label{display:block;margin-bottom:8px;font-size:13px;color:var(--mu)}
 .f2{display:flex;gap:6px}.f2>*{flex:1;min-width:0}
 .bar{height:9px;background:var(--bg);border-radius:9px;overflow:hidden;margin:5px 0}.bar i{display:block;height:100%}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;border:0;background:none;color:var(--mu);padding:8px 0 6px;font-size:11px}
+nav{overflow-x:auto;position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1 0 11.5%;min-width:52px;border:0;background:none;color:var(--mu);padding:8px 0 6px;font-size:11px}
 nav button span{display:block;font-size:19px}nav button.on{color:var(--ac);font-weight:700}
-.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 4px 14px #0004;z-index:6}
+.fab{position:fixed;right:20px;bottom:calc(96px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 4px 14px #0004;z-index:12;touch-action:manipulation;cursor:pointer}
 .md{position:fixed;inset:0;background:#0007;z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
 .login{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;align-items:center;padding:20px}.login[hidden]{display:none}.login>div{width:100%;max-width:380px;margin:auto}
@@ -65,10 +65,10 @@ canvas{max-height:260px}ol{padding-left:18px;margin:6px 0}
   </div>
 </header>
 <main id="main"></main>
-<button class="fab" onclick="expForm()" aria-label="Añadir gasto">+</button>
+<button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja Beta</h3><small>Usad el mismo correo y contraseña en los dos móviles.</small>
+  <h3>ContabPareja Beta 43</h3><small>Fase de preparación para cuentas individuales. Por ahora mantened la cuenta compartida de la Beta 34.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<input id="pw" type="password" autocomplete="current-password"></label>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -115,6 +115,12 @@ function mergeChanges(base,next,remote){
  }else{if(!same(base[k],remote[k]))throw Error('Otro móvil cambió estos datos.');out[k]=clone(next[k]);}}return out;
 }
 async function save(){
+ if(homeId){
+  if(baseline) DB=clone(baseline);
+  render();
+  alert('Beta 49: el libro histórico está bloqueado para evitar que un usuario modifique datos ajenos. Registra los gastos nuevos en Movimientos → Añadir gasto.');
+  return;
+ }
  if(!CFG){render();return;}
  if(!ref||!baseline||busy){if(baseline)DB=clone(baseline);render();alert('Espera a que termine la sincronización.');return;}
  const next=clone(DB),base=clone(baseline),target=ref;busy=true;render();
@@ -123,27 +129,247 @@ async function save(){
  finally{busy=false;render();}
 }
 const loadJs=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});
+let homeId=null,homeUnsub=null,homeMeta=null,authUid=null;
+function detachHome(){detachProtected43();if(unsubSuggestions41){unsubSuggestions41();unsubSuggestions41=null;}suggestions41=[];if(unsubEvents42){unsubEvents42();unsubEvents42=null;}events42=[];if(unsub)unsub();if(homeUnsub)homeUnsub();unsub=homeUnsub=null;ref=null;baseline=null;homeId=null;homeMeta=null;DB=empty();}
+function watchHome(id){
+ detachHome();homeId=id;const fs=firebase.firestore();
+ homeUnsub=fs.collection('parejas39').doc(id).onSnapshot(s=>{
+  if(!s.exists){detachHome();render();return;}
+  homeMeta=s.data();if(!unsubSuggestions41)watchSuggestions41();if(!unsubEvents42)watchEvents42();if(!unsubs43.length)watchProtected43();render();
+ },e=>alert('Acceso al hogar: '+e.message));
+ ref=fs.collection('parejas39').doc(id).collection('datos').doc('principal');
+ unsub=ref.onSnapshot(s=>{if(s.metadata.hasPendingWrites||busy)return;
+  const incoming=s.exists?{...empty(),...s.data().d}:empty();
+  if(baseline&&same(baseline,incoming))return;
+  DB=incoming;baseline=clone(DB);render();
+ },e=>alert('Datos del hogar: '+e.message));
+}
+async function discoverHome(){
+ const u=firebase.auth().currentUser;if(!u)return;
+ detachHome();render();
+ const fs=firebase.firestore();
+ try{
+  const own=await fs.collection('parejas39').doc(u.uid).get();
+  if(own.exists){watchHome(u.uid);return;}
+  const member=await fs.collection('parejas39').where('memberUids','array-contains',u.uid).limit(2).get();
+  if(!member.empty){watchHome(member.docs[0].id);return;}
+ }catch(e){alert('No se pudo consultar los hogares. Revisa las reglas Beta 39: '+e.message);}
+ render();
+}
 async function boot(){
+ if(!CFG){render();return;}
+ try{
+  const b='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  for(const m of ['app','auth','firestore'])await loadJs(b+m+'-compat.js');
+  firebase.initializeApp(CFG);
+  firebase.auth().onAuthStateChanged(u=>{
+   detachHome();authUid=u?.uid||null;
+   $('#login').hidden=!!u;$('#login').style.display=u?'none':'flex';render();
+   if(u)discoverHome();
+  });
+ }catch(e){alert('No se pudo conectar a Firebase: '+e.message);}
+}
+async function createHome39(){
+ const u=firebase.auth().currentUser;if(!u||homeId)return;
+ if(!confirm('Crear un hogar NUEVO y VACÍO para pruebas? No importará ni borrará los datos antiguos.'))return;
+ try{
+  const fs=firebase.firestore(),doc=fs.collection('parejas39').doc(u.uid);
+  await doc.set({ownerUid:u.uid,memberUids:[u.uid],roles:{[u.uid]:'S'},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  watchHome(u.uid);alert('Hogar creado. Puedes compartir el código de hogar con tu pareja.');
+ }catch(e){alert('No se creó el hogar: '+e.message);}
+}
+async function requestJoin39(){
+ const u=firebase.auth().currentUser;if(!u||homeId)return;
+ const id=prompt('Código de hogar que te ha facilitado tu pareja (UID del creador):');if(!id)return;
+ if(!/^[a-zA-Z0-9]{10,128}$/.test(id))return alert('Código no válido.');
+ try{
+  await firebase.firestore().collection('parejas39').doc(id).collection('solicitudes').doc(u.uid).set({uid:u.uid,email:u.email||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  alert('Solicitud enviada. La persona que creó el hogar debe aprobarla desde Ajustes.');
+ }catch(e){alert('No se envió la solicitud: '+e.message);}
+}
+async function approve39(uid){
+ const u=firebase.auth().currentUser;if(!u||homeId!==u.uid)return;
+ if(!confirm('¿Autorizar a este usuario como Juan? Podrá consultar y editar el libro compartido durante esta beta.'))return;
+ try{
+  const fs=firebase.firestore(),h=fs.collection('parejas39').doc(homeId),r=h.collection('solicitudes').doc(uid);
+  await fs.runTransaction(async tx=>{
+   const hs=await tx.get(h),rs=await tx.get(r);
+   if(!hs.exists||!rs.exists||hs.data().ownerUid!==u.uid)throw Error('Solicitud u hogar no válidos');
+   if(hs.data().memberUids.length!==1)throw Error('El hogar ya tiene dos miembros');
+   tx.update(h,{memberUids:[u.uid,uid],roles:{[u.uid]:'S',[uid]:'J'}});
+   tx.delete(r);
+  });
+  alert('Solicitud aprobada. Juan debe pulsar «Buscar mi hogar» en Ajustes.');render();
+ }catch(e){alert('No se pudo aprobar: '+e.message);}
+}
+async function listRequests39(){
+ if(!homeId||homeId!==authUid)return;
+ try{
+  const s=await firebase.firestore().collection('parejas39').doc(homeId).collection('solicitudes').get();
+  if(s.empty)return alert('No hay solicitudes pendientes.');
+  const choice=prompt('Solicitudes pendientes:\n'+s.docs.map((d,i)=>`${i+1}. ${d.data().email||d.id}`).join('\n')+'\n\nNúmero que quieres aprobar:');
+  const idx=Number(choice)-1;if(s.docs[idx])await approve39(s.docs[idx].id);
+ }catch(e){alert('No se pudieron leer las solicitudes: '+e.message);}
+}
+function householdPanel39(){
+ const u=firebase.auth?.().currentUser;if(!u)return '';
+ if(!homeId)return `<div class="card"><h3>Beta 39 · Hogares independientes</h3><p class="mu">Todavía no tienes un hogar Beta 39. La contabilidad antigua NO se importa automáticamente.</p><button class="btn" onclick="createHome39()">Crear hogar vacío</button> <button class="btn g" onclick="requestJoin39()">Solicitar acceso al hogar de mi pareja</button><p><button class="btn g" onclick="discoverHome()">Buscar mi hogar</button></p></div>`;
+ const owner=homeId===u.uid;
+ return `<div class="card"><h3>Beta 39 · Hogar conectado</h3><p class="mu">Rol: ${esc(homeMeta?.roles?.[u.uid]||'pendiente')} · Miembros: ${homeMeta?.memberUids?.length||1}/2</p><p><small>Código para invitar a Juan:</small><br><code>${esc(homeId)}</code></p>${owner?'<button class="btn g" onclick="listRequests39()">Revisar solicitudes de acceso</button>':''}<p class="mu">Esta beta separa hogares y requiere autorización para entrar. La auditoría obligatoria y el bloqueo de edición de movimientos ajenos aún NO están activados.</p></div>`;
+}
+/* Beta 41: propuestas persistentes, sin alterar saldos hasta aprobación. */
+let suggestions41=[],unsubSuggestions41=null,events42=[],unsubEvents42=null;
+function pending42(){return suggestions41.filter(x=>x.status==='pending'&&x.targetRole===currentRole41());}
+function openPending42(){tab='set';render();document.getElementById('suggestions42')?.scrollIntoView({behavior:'smooth',block:'start'});}
+function watchEvents42(){if(unsubEvents42){unsubEvents42();unsubEvents42=null;}events42=[];if(!homeId)return;unsubEvents42=firebase.firestore().collection('parejas39').doc(homeId).collection('eventos42').orderBy('createdAt','desc').limit(60).onSnapshot(s=>{events42=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='set')render();},e=>console.warn('Eventos42:',e.message));}
+function eventsPanel42(){return `<div class="card"><h3>Historial de decisiones (${events42.length} recientes)</h3><p class="mu">Registro persistente de aceptación y rechazo de sugerencias. No es todavía una auditoría de todos los movimientos.</p>${events42.map(e=>`<div class="row"><div><b>${esc(e.action==='accepted'?'Aceptada':'Rechazada')}</b> · ${esc(e.concept||'')}<br><small>${eur(e.amount||0)} · ${esc(e.actorRole||'')} · ${e.createdAt?.toDate?esc(e.createdAt.toDate().toLocaleString('es-ES')):'Procesando fecha'}</small></div></div>`).join('')||'<p class="mu">Todavía no hay decisiones registradas en Beta 42.</p>'}</div>`;}
 
-  if(!CFG){render();return}
-  try{
-    const b='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-    for(const m of['app','auth','firestore'])await loadJs(b+m+'-compat.js');
-    firebase.initializeApp(CFG);
-    firebase.auth().onAuthStateChanged(u=>{
-      if(unsub)unsub();ref=null;baseline=null;DB=empty();render();$('#login').hidden=!!u;$('#login').style.display=u?'none':'flex';if(!u)return;
-      ref=firebase.firestore().collection('hogares').doc(u.uid);
-      unsub=ref.onSnapshot(s=>{
-        if(s.metadata.hasPendingWrites||busy)return;
-        if(s.exists){const incoming={...empty(),...s.data().d};if(baseline&&same(baseline,incoming))return;DB=incoming;baseline=clone(DB);render()}
-        else {DB=empty();baseline=clone(DB);render();}
-      });
-    });
-  }catch(e){alert('No se pudo conectar con Firebase. Recarga la página.');}
+function currentRole41(){return homeMeta?.roles?.[authUid]||null;}
+function otherRole41(){return currentRole41()==='S'?'J':'S';}
+function suggestionsRef41(){if(!homeId||!authUid)throw Error('Conecta tu hogar');return firebase.firestore().collection('parejas39').doc(homeId).collection('propuestas41');}
+function watchSuggestions41(){if(unsubSuggestions41){unsubSuggestions41();unsubSuggestions41=null;}suggestions41=[];if(!homeId)return;unsubSuggestions41=suggestionsRef41().onSnapshot(s=>{suggestions41=s.docs.map(d=>({id:d.id,...d.data()}));render();},e=>console.warn('Propuestas:',e.message));}
+async function createSuggestion41(kind,targetId,seed){
+ if(!currentRole41())return alert('No se ha reconocido tu usuario');
+ const dest=otherRole41();if(!dest)return;
+ form(kind==='new'?'Sugerir gasto a '+NAMES[dest]:'Sugerir corrección a '+NAMES[dest],
+ [['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['reason','Motivo de la sugerencia','text']],
+ {concept:seed?.concept||'',amount:seed?.amount||0,date:seed?.date||today(),cat:seed?.cat||'Otros',reason:''},async o=>{
+  if(!o.concept.trim()||!(o.amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(o.date)||!o.reason.trim())return alert('Completa concepto, importe, fecha y motivo'),false;
+  try{await suggestionsRef41().add({kind,targetId:targetId||'',targetRole:dest,fromRole:currentRole41(),fromUid:authUid,status:'pending',concept:o.concept.slice(0,200),amount:o.amount,date:o.date,cat:o.cat,reason:o.reason.slice(0,400),createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert('Sugerencia enviada. No cambia saldos hasta su aceptación.');}
+  catch(e){alert('No se pudo enviar: '+e.message);}
+ });
+}
+function suggestEdit41(e){return createSuggestion41('edit',e.id,e);}
+async function decideSuggestion41(id,accept){
+ const p=suggestions41.find(x=>x.id===id);if(!p||p.status!=='pending'||p.targetRole!==currentRole41())return alert('No puedes resolver esta propuesta.');
+ if(!confirm((accept?'Aceptar':'Rechazar')+' la sugerencia de '+p.concept+'?'))return;
+ const doc=suggestionsRef41().doc(id),target=ref;
+ try{
+ await firebase.firestore().runTransaction(async tx=>{
+  const [sp,ds]=await Promise.all([tx.get(doc),tx.get(target)]);if(!sp.exists||sp.data().status!=='pending')throw Error('Ya fue resuelta');
+  const prop=sp.data();if(prop.targetRole!==currentRole41())throw Error('No eres el destinatario');
+  if(accept){const db={...empty(),...(ds.exists?ds.data().d:{})};
+   if(prop.kind==='edit'){
+    const ix=db.exp.findIndex(x=>x.id===prop.targetId);if(ix<0||db.exp[ix].payer!==currentRole41()||db.exp[ix].type!=='I')throw Error('El gasto original cambió; revisa antes de aceptar');
+    db.exp[ix]={...db.exp[ix],concept:prop.concept,amount:prop.amount,date:prop.date,cat:prop.cat};
+   }else db.exp.push({id:crypto.randomUUID(),concept:prop.concept,amount:prop.amount,date:prop.date,cat:prop.cat,payer:currentRole41(),type:'I',personal:0,split:50,account:''});
+   tx.set(target,{d:db});
+  }
+  tx.update(doc,{status:accept?'accepted':'rejected',decidedBy:authUid,decidedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  const evt=firebase.firestore().collection('parejas39').doc(homeId).collection('eventos42').doc(id);
+  tx.set(evt,{proposalId:id,action:accept?'accepted':'rejected',actorUid:authUid,actorRole:currentRole41(),concept:prop.concept,amount:prop.amount,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ });alert(accept?'Sugerencia aceptada.':'Sugerencia rechazada.');
+ }catch(e){alert('No se pudo resolver: '+e.message);}
+}
+function suggestionsPanel41(){
+ if(!homeId)return '';
+ const role=currentRole41(),pending=suggestions41.filter(x=>x.status==='pending'&&x.targetRole===role);
+ const sent=suggestions41.filter(x=>x.fromUid===authUid).slice(-10);
+ return `<div class="card" id="suggestions42"><h3>Beta 42 · Sugerencias entre miembros ${pending.length?'('+pending.length+' pendientes)':''}</h3>
+ <p class="mu">Puedes proponer un gasto o corregir uno ajeno. Solo el destinatario puede aceptar o rechazar. Los saldos no cambian antes de aceptar.</p>
+ <button class="btn" onclick="createSuggestion41('new')">+ Sugerir gasto a ${esc(NAMES[otherRole41()])}</button>
+ ${pending.map(x=>`<div class="row"><div><b>${esc(x.concept)}</b> · ${eur(x.amount)}<br><small>${esc(x.reason||'')} · ${esc(x.kind==='edit'?'Modificar':'Añadir')}</small><br><button class="btn" onclick="decideSuggestion41('${x.id}',true)">Aceptar</button> <button class="btn g" onclick="decideSuggestion41('${x.id}',false)">Rechazar</button></div></div>`).join('')||'<p class="mu">Sin sugerencias pendientes para ti.</p>'}
+ <details><summary>Mis sugerencias enviadas (${sent.length})</summary>${sent.map(x=>`<p><small>${esc(x.concept)} · ${eur(x.amount)} · ${esc(x.status)}</small></p>`).join('')}</details>
+ <p class="mu">Fase de pruebas: la protección completa del libro contable y su auditoría obligatoria todavía no están activadas. No introduzcas datos bancarios reales.</p></div>`;
 }
 function login(create){
   const a=firebase.auth(),e=$('#em').value,p=$('#pw').value;
   (create?a.createUserWithEmailAndPassword(e,p):a.signInWithEmailAndPassword(e,p)).catch(x=>$('#lerr').textContent=x.message);
+}
+
+
+/* Beta 43: libro protegido independiente; no migra ni duplica los movimientos anteriores. */
+let protected43=[],protectedEvents43=[],disputes43=[],unsubs43=[],syncError44="",syncPending44=false;
+function detachProtected43(){for(const f of unsubs43)try{f()}catch(_){}unsubs43=[];protected43=[];protectedEvents43=[];disputes43=[];syncError44="";syncPending44=false;}
+function watchProtected43(){detachProtected43();if(!homeId||!authUid)return;
+ const h=firebase.firestore().collection('parejas39').doc(homeId);
+ for(const [path,assign] of [['movimientos43',v=>protected43=v],['auditoria43',v=>protectedEvents43=v],['impugnaciones43',v=>disputes43=v]]){
+  unsubs43.push(h.collection(path).onSnapshot(s=>{if(s.metadata.hasPendingWrites){syncPending44=true;render();return;}syncPending44=false;syncError44='';assign(s.docs.map(d=>({id:d.id,...d.data()})));render();},e=>{syncError44=path+': '+e.message;console.warn('Beta44 '+path,e.message);render();}));
+ }
+}
+function h43(){if(!homeId||!currentRole41())throw Error('Conecta tu hogar');return firebase.firestore().collection('parejas39').doc(homeId)}
+function cents43(x){return Math.round(Number(x)*100)}
+function isMine43(x){return x.ownerUid===authUid}
+async function newProtected43(){
+ if(!currentRole41())return alert('Inicia sesión con tu propia cuenta');
+ form('Nuevo movimiento protegido', [['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['type','Tipo','sel',TY]],{concept:'',amount:0,date:today(),cat:'Otros',type:'I'},async o=>{
+  if(!o.concept.trim()||!(cents43(o.amount)>0)||cents43(o.amount)>100000000||!/^\d{4}-\d{2}-\d{2}$/.test(o.date))return alert('Revisa concepto, importe y fecha'),false;
+  const id=crypto.randomUUID(),doc=h43().collection('movimientos43').doc(id),audit=h43().collection('auditoria43').doc(id+'_1');
+  const batch=firebase.firestore().batch(),now=firebase.firestore.FieldValue.serverTimestamp();
+  batch.set(doc,{concept:o.concept.trim().slice(0,200),amountCents:cents43(o.amount),date:o.date,cat:o.cat,type:o.type,ownerUid:authUid,ownerRole:currentRole41(),version:1,createdAt:now,updatedAt:now});
+  batch.set(audit,{movementId:id,version:1,action:'create',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents:cents43(o.amount),createdAt:now});
+  try{await batch.commit();syncError44='';alert('Movimiento protegido registrado y auditado.')}catch(e){syncError44='Guardado rechazado: '+e.message;render();alert('No se guardó en Firebase: '+e.message)}
+ });
+}
+async function editProtected43(id){const x=protected43.find(v=>v.id===id);if(!x)return;
+ if(!isMine43(x))return suggestProtected43(x);
+ form('Editar movimiento protegido',[['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['type','Tipo','sel',TY]],{...x,amount:x.amountCents/100},async o=>{
+  const amountCents=cents43(o.amount);if(!o.concept.trim()||!(amountCents>0)||amountCents>100000000||!/^\d{4}-\d{2}-\d{2}$/.test(o.date))return alert('Revisa los datos'),false;
+  const doc=h43().collection('movimientos43').doc(id);try{
+   await firebase.firestore().runTransaction(async tx=>{
+    const s=await tx.get(doc);if(!s.exists||s.data().ownerUid!==authUid)throw Error('Sin permiso');
+    const old=s.data(),version=old.version+1,audit=h43().collection('auditoria43').doc(id+'_'+version);
+    const now=firebase.firestore.FieldValue.serverTimestamp();
+    tx.update(doc,{concept:o.concept.trim().slice(0,200),amountCents,date:o.date,cat:o.cat,type:o.type,version,updatedAt:now});
+    tx.set(audit,{movementId:id,version,action:'edit',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents,createdAt:now});
+   });alert('Cambio guardado con historial');
+  }catch(e){alert('No se pudo modificar: '+e.message)}
+ });
+}
+async function suggestProtected43(x){
+ if(isMine43(x))return editProtected43(x.id);
+ const why=prompt('Motivo de la impugnación o corrección sugerida para «'+x.concept+'»:');if(!why?.trim())return;
+ try{await h43().collection('impugnaciones43').add({movementId:x.id,fromUid:authUid,toUid:x.ownerUid,reason:why.trim().slice(0,400),status:'pending',movementVersion:x.version,createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert('Aviso enviado al propietario. No se modificó el gasto.')}catch(e){alert('No se pudo enviar: '+e.message)}
+}
+/* Beta 47: cierre de impugnaciones con trazabilidad y vista previa sin migración destructiva. */
+function pendingDisputes47(){return disputes43.filter(x=>x.toUid===authUid&&(!x.status||x.status==='pending'));}
+async function resolveDispute47(id,status){
+ const d=disputes43.find(x=>x.id===id);if(!d||d.toUid!==authUid||d.status&&d.status!=='pending')return alert('No tienes permiso para resolverla');
+ const reason=prompt(status==='corrected'?'Explica qué has corregido (antes debes editar el movimiento):':'Explica por qué rechazas la impugnación:');
+ if(!reason?.trim())return;
+ if(status==='corrected'){
+  const mov=protected43.find(x=>x.id===d.movementId);
+  if(!mov || !(mov.version>d.movementVersion))return alert('Antes de marcar «Corregida», debes editar el movimiento. Firebase comprobará que tenga una versión posterior a la impugnada.');
+ }
+ try{await h43().collection('impugnaciones43').doc(id).update({status,resolution:reason.trim().slice(0,400),resolvedAt:firebase.firestore.FieldValue.serverTimestamp()});alert('Impugnación resuelta y conservada en el historial.');}
+ catch(e){alert('No se pudo resolver: '+e.message)}
+}
+function disputeInbox47(){const pending=pendingDisputes47();if(!pending.length)return '';
+ return `<div class="card" style="border:2px solid #d59d39"><h3>⚠️ ${pending.length} impugnación(es) por resolver</h3>${pending.map(x=>`<div class="row"><div><b>${esc(protected43.find(y=>y.id===x.movementId)?.concept||'Movimiento')}</b><br><small>${esc(x.reason)}</small><p><button class="btn g" onclick="resolveDispute47('${x.id}','corrected')">Corregida</button> <button class="btn g" onclick="resolveDispute47('${x.id}','rejected')">Rechazar</button></p></div></div>`).join('')}<small>Para marcar «Corregida», edita primero el gasto. La impugnación original no se borra.</small></div>`;
+}
+function migrationPreview47(){const legacy=DB.exp||[],old=legacy.filter(x=>x.date?.startsWith(ym));
+ const normalized=x=>searchNorm20(x.concept)+'|'+x.date+'|'+Math.round(Number(x.amount)*100);
+ const verified=new Set(protected43.map(x=>normalized({concept:x.concept,date:x.date,amount:x.amountCents/100})));
+ const dup=old.filter(x=>verified.has(normalized(x)));
+ return `<div class="card"><h3>🧳 Preparación de migración · Beta 50</h3><p>Movimientos históricos del mes: <b>${old.length}</b> · Posibles duplicados exactos: <b>${dup.length}</b></p><p class="mu">Esta revisión no modifica ni elimina datos. La migración automática queda bloqueada hasta confirmar propietario, importes y respaldo.</p><button class="btn g" onclick="exportProtected44()">Respaldar libro auditado</button> <button class="btn g" onclick="exportLegacy47()">Respaldar libro histórico</button> <button class="btn" onclick="exportComplete50()">Descargar copia conjunta Beta 50</button></div>`;
+}
+function exportLegacy47(){if(!homeId)return alert('Conecta tu hogar');dl('ContabPareja_Historico_Beta47_'+ym+'.json',JSON.stringify({schema:'contabpareja-historico-backup',exportedAt:new Date().toISOString(),month:ym,data:DB},null,2),'application/json');}
+/* Beta 50: respaldo integral sin modificar los datos almacenados. */
+function exportComplete50(){
+ if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
+ if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
+ const payload={schema:'contabpareja-backup-completo-beta50',exportedAt:new Date().toISOString(),month:ym,homeId,
+ legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43)},
+ checks:{legacyExpenses:(DB.exp||[]).length,protectedRecords:protected43.length,auditEvents:protectedEvents43.length,disputes:disputes43.length},
+ notice:'Respaldo de los datos cargados en este dispositivo. No restaurar automáticamente. Verificar sincronización y pertenencia al hogar antes de usar.'};
+ dl('ContabPareja_Respaldo_Completo_Beta50_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+}
+function exportProtected44(){
+ if(!homeId||!authUid)return alert('Conecta tu hogar');
+ const payload={schema:'contabpareja-protegido-beta44',exportedAt:new Date().toISOString(),month:ym,homeId,records:protected43,audit:protectedEvents43,disputes:disputes43,notice:'Copia de respaldo. No importar automáticamente.'};
+ dl('ContabPareja_Protegido_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+}
+function secure43Panel(){
+ if(!homeId)return '<div class="card">Conecta primero tu hogar en Ajustes.</div>';
+ const month=protected43.filter(x=>x.date?.startsWith(ym)),own=month.filter(isMine43),shared=month.filter(x=>x.type==='C');
+ const sum=a=>a.reduce((s,x)=>s+x.amountCents,0)/100;
+ const myDisputes=disputes43.filter(x=>x.toUid===authUid),sent=disputes43.filter(x=>x.fromUid===authUid);
+ return `<div class="card"><h3>🛡️ Beta 46 · Libro auditado (diagnóstico)</h3><p class="mu">Registro nuevo, separado del libro anterior. No suma dos veces en los paneles existentes. Cada modificación exige un evento de auditoría en la misma operación.</p><button class="btn" onclick="newProtected43()">+ Añadir movimiento protegido</button> <button class="btn g" onclick="exportProtected44()">Exportar respaldo JSON</button><p class="mu">${syncPending44?'⏳ Esperando confirmación de Firebase':syncError44?'⚠️ '+esc(syncError44):'✓ Vista de movimientos confirmados por Firebase'}</p></div>
+ <div class="card"><h3>Resumen protegido · ${esc(ym)}</h3><p>Mis gastos registrados: <b>${eur(sum(own))}</b></p><p>Gastos compartidos registrados: <b>${eur(sum(shared))}</b></p><p>Total registrado: <b>${eur(sum(month))}</b></p><small>Importes completos. El reparto y las deudas del libro antiguo no se recalculan aquí.</small></div>
+ ${myDisputes.length?`<div class="card" style="border:2px solid #d59d39"><h3>⚠️ ${myDisputes.length} impugnación(es) recibida(s)</h3>${myDisputes.map(x=>`<div class="row"><div><b>${esc(protected43.find(y=>y.id===x.movementId)?.concept||'Movimiento')}</b><br><small>${esc(x.reason)}</small></div></div>`).join('')}<small>Para corregir un movimiento, abre el registro y edítalo; la impugnación permanece como constancia.</small></div>`:''}
+ <div class="card"><h3>Movimientos (${month.length})</h3>${month.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?esc(NAMES.S):esc(NAMES.J)} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')||'<p class="mu">No hay movimientos protegidos este mes.</p>'}</div>
+ <div class="card"><h3>Historial inmutable (${protectedEvents43.length})</h3>${protectedEvents43.slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,30).map(x=>`<div class="row"><div><b>${x.action==='create'?'Alta':'Edición'} · ${esc(x.concept)}</b><br><small>Versión ${x.version} · ${eur(x.amountCents/100)} · ${x.createdAt?.toDate?esc(x.createdAt.toDate().toLocaleString('es-ES')):'Pendiente'}</small></div></div>`).join('')||'<p class="mu">Sin eventos.</p>'}</div>
+ <div class="card"><h3>Impugnaciones enviadas (${sent.length})</h3>${sent.map(x=>`<p><small>${esc(x.reason)} · ${x.status==='corrected'?'Corregida':x.status==='rejected'?'Rechazada':'Pendiente'}</small></p>`).join('')||'<p class="mu">Ninguna.</p>'}</div>`;
 }
 
 /* ===== Lógica de cálculo ===== */
@@ -254,10 +480,10 @@ function render(){
   document.documentElement.style.setProperty('--ac',col(view));
   $('#seg').innerHTML=['S','J','C'].map(v=>`<button class="${view===v?'on':''}" style="${view===v?'background:'+col(v):''}" onclick="view='${v}';render()">${NAMES[v]}</button>`).join('');
   $('#ym').value=ym;
-  $('#nav').innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</button>`).join('');
+  $('#nav').innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}${t[0]==='set'&&pending42().length?' 🔴'+pending42().length:t[0]==='movs'&&pendingDisputes47().length?' 🔴'+pendingDisputes47().length:''}</button>`).join('');
   charts.forEach(c=>c.destroy());charts=[];
-  const P={home:pHome,movs:pMovs,fix:pFix,ana:pAna,sav:pSav,bank:pBank,set:pSet}[tab]();
-  $('#main').innerHTML=(busy?'<div class="banner">Guardando…</div>':'')+(CFG?'':'<div class="banner">Modo demo: los datos se guardan solo en este móvil. Conecta Firebase en Ajustes para sincronizar.</div>')+(tab==='home'?'<div class="card"><button class="btn g" style="width:100%" onclick="openAI()">✨ Asistente IA</button></div>':'')+P;
+  const P={home:pHome,movs:pMovs,fix:pFix,ana:pAna,sav:pSav,bank:pBank,secure43:secure43Panel,set:pSet}[tab]();
+  $('#main').innerHTML=disputeNotice45()+(pending42().length&&tab!=='set'?`<div class="card" style="border:2px solid #22c7b5"><b>🔔 ${pending42().length} sugerencia${pending42().length>1?'s':''} pendiente${pending42().length>1?'s':''} de tu pareja</b><p class="mu">Puedes revisarlas, aceptarlas o rechazarlas. No afectan a tus saldos hasta aceptarlas.</p><button class="btn" onclick="openPending42()">Revisar ahora</button></div>`:'')+(busy?'<div class="banner">Guardando…</div>':'')+(CFG?'':'<div class="banner">Modo demo: los datos se guardan solo en este móvil. Conecta Firebase en Ajustes para sincronizar.</div>')+(tab==='home'?'<div class="card"><button class="btn g" style="width:100%" onclick="openAI()">✨ Asistente IA</button></div>':'')+P;
   if(tab==='ana')setTimeout(drawCharts,0);
   if(tab==='movs'){const input=$('#movementSearch20');input.oninput=()=>{q.t=input.value;renderMovementList20();};input.onsearch=input.oninput;renderMovementList20();}
  if(busy){document.querySelectorAll('main button,main input,main select,.fab').forEach(e=>e.disabled=true);$('#main').style.pointerEvents='none';}else $('#main').style.pointerEvents='';
@@ -266,12 +492,70 @@ function mv(d){const[y,m]=ym.split('-').map(Number),n=new Date(y,m-1+d,1);ym=n.g
 function theme(){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('beta-theme',t)}
 document.documentElement.dataset.theme=localStorage.getItem('beta-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 
+/* Beta 46: consolidación visual sin migración ni escrituras sobre datos históricos. */
+function protectedTotals46(){
+ const rows=protected43.filter(x=>x.date?.startsWith(ym));
+ const total=rows.reduce((s,x)=>s+x.amountCents,0);
+ const shared=rows.filter(x=>x.type==='C').reduce((s,x)=>s+x.amountCents,0);
+ const mine=rows.filter(x=>x.ownerRole===view&&x.type==='I').reduce((s,x)=>s+x.amountCents,0);
+ const half=(c,role)=>role==='S'?Math.floor(c/2):c-Math.floor(c/2);
+ const share=rows.filter(x=>x.type==='C').reduce((s,x)=>s+half(x.amountCents,view),0);
+ return {total,shared,mine,share,viewTotal:view==='C'?total:mine+share,rows};
+}
+function consolidatedPanel46(legacySum){
+ const t=protectedTotals46(),legacy=legacySum.x;
+ const verified=t.viewTotal/100,combined=legacy+verified;
+ const open=pendingDisputes47();
+ return `<div class="card" style="border:1px solid #22c7b5">
+ <h3>📊 Beta 50 · Resumen consolidado de gastos variables</h3>
+ <div class="row"><span>Históricos (sin migrar)</span><b>${eur(legacy)}</b></div>
+ <div class="row"><span>Nuevos con auditoría</span><b>${eur(verified)}</b></div>
+ <div class="row"><span><b>Total orientativo de esta vista</b></span><b>${eur(combined)}</b></div>
+ <small>Los gastos nuevos se incluyen una sola vez. Este total es informativo: todavía no sustituye el presupuesto ni la liquidación anterior. En vistas personales, los gastos compartidos nuevos se reparten por céntimos.</small>
+ ${open.length?`<p>⚠️ ${open.length} impugnación(es) recibida(s) pendientes de revisión.</p>`:''}
+ <p><button class="btn g" onclick="tab='movs';render()">Ver y revisar movimientos</button></p></div>`;
+}
+/* Beta 49: cálculo consolidado, solo lectura, sobre libros separados.
+   La liquidación de pagos continúa deshabilitada para los nuevos gastos
+   hasta la migración transaccional del libro histórico. */
+function combinedFinance48(){
+ const old=sum(ym,view),t=protectedTotals46();
+ const extra=t.viewTotal/100;
+ const legacy=settle(ym);
+ let paidS=0,paidJ=0,shareS=0;
+ for(const x of t.rows.filter(x=>x.type==='C')){
+   const amount=x.amountCents;
+   if(x.ownerRole==='S')paidS+=amount;
+   if(x.ownerRole==='J')paidJ+=amount;
+   shareS+=Math.floor(amount/2);
+ }
+ const deltaCents=paidS-shareS;
+ const debtCents=Math.round(legacy.d*100)+deltaCents;
+ return {old,extra,expenses:old.x+extra,balance:old.bal-extra,
+   sharedAdded:(paidS+paidJ)/100,
+   debt:debtCents/100,legacyDebt:legacy.d,
+   hasNewShared:paidS+paidJ>0};
+}
+function combinedFinanceCard48(){
+ const f=combinedFinance48();
+ const desc=f.debt>0.005?`${NAMES.J} debe ${eur(f.debt)} a ${NAMES.S}`:
+  f.debt<-.005?`${NAMES.S} debe ${eur(-f.debt)} a ${NAMES.J}`:'Sin deuda pendiente calculada';
+ return `<div class="card" style="border:1px solid #22c7b5">
+ <h3>Beta 50 · Balance consolidado (vista previa)</h3>
+ <div class="row"><span>Gastos variables antiguos</span><b>${eur(f.old.x)}</b></div>
+ <div class="row"><span>Gastos auditados nuevos</span><b>${eur(f.extra)}</b></div>
+ <div class="row"><span>Total de gastos variables</span><b>${eur(f.expenses)}</b></div>
+ <div class="row"><span>Disponible calculado</span><b>${eur(f.balance)}</b></div>
+ <p><b>Deuda compartida calculada:</b> ${desc}</p>
+ <small>Este cálculo combina ambos libros sin escribir ni migrar datos. Los pagos de deuda del libro anterior ya están descontados; no registres liquidaciones nuevas basándote en esta vista hasta completar la migración y la conciliación.</small>
+ </div>`;
+}
 function pHome(){
   const s=sum(ym,view),it=items(ym),st=settle(ym),d=st.d,ab=Math.abs(d);
   let sc=0,ind=0;it.forEach(i=>{const a=eV(i,view);i.type==='C'?sc+=a:ind+=a});
   const who=d>.005?`${NAMES.J} debe ${eur(ab)} a ${NAMES.S}`:d<-.005?`${NAMES.S} debe ${eur(ab)} a ${NAMES.J}`:'Estáis en paz';
   const done=DB.settled[ym];
-  return `${bankAlerts()}<div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',s.x],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
+  return `${homeId?`<div class="card"><b>Gastos nuevos auditados · ${esc(ym)}</b><p>${eur(protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.type==='C'||x.ownerRole===view)).reduce((a,x)=>a+x.amountCents,0)/100)}</p><small>Separados de los importes históricos inferiores para evitar duplicidades. No forman parte aún de la liquidación.</small><p><button class="btn" onclick="tab='movs';render()">Ver movimientos</button></p></div>`:''}${homeId?consolidatedPanel46(s)+combinedFinanceCard48():''}${bankAlerts()}<div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',s.x],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
   <div class="card big"><small>Disponible según presupuesto</small><b class="${s.bal<0?'neg':'pos'}">${eur(s.bal)}</b></div>
   <div class="card"><small>${view==='C'?'Compartidos':'Compartidos (tu parte)'}: <b>${eur(sc)}</b> · Individuales: <b>${eur(ind)}</b></small></div>
   <div class="card"><h3>Liquidación de gastos compartidos</h3>
@@ -287,20 +571,25 @@ function pHome(){
 const searchNorm20=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function pMovs(){
   const o=(a,k)=>`<option value="">${k}</option>`+a.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${[q.cat,q.p,q.ty].includes(v)?'selected':''}>${esc(l)}</option>`;}).join('');
-  return `<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
+  return `${homeId?'<div class="card"><b>Movimientos con permisos por usuario · Beta 50</b><p class="mu">Los nuevos gastos se registran con identidad y auditoría. Los antiguos están bloqueados contra cambios hasta migrarlos con titularidad verificada.</p><button class="btn" onclick="newProtected43()">+ Añadir gasto</button> <button class="btn g" onclick="exportComplete50()">Exportar copia completa</button></div>':''}<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
   <input type="search" placeholder="Buscar (ej. Carrefour)" value="${esc(q.t)}" id="movementSearch20">
   <div class="f2" style="margin:8px 0"><select onchange="q.cat=this.value;renderMovementList20()">${o(ALLC,'Categoría')}</select>
   <select onchange="q.p=this.value;renderMovementList20()">${o(PS,'Pagador')}</select>
   <select onchange="q.ty=this.value;renderMovementList20()">${o(TY,'Tipo')}</select></div>
-  <button class="btn g" onclick="bulkCat()">Reclasificar gastos filtrados</button><div class="card" id="lst"></div>`;
+  ${homeId?disputeInbox47()+migrationPreview47(): '<button class="btn g" onclick="bulkCat()">Reclasificar gastos filtrados</button>'}<div class="card" id="lst"></div>`;
 }
+function protectedMovementRows45(){
+ const text=searchNorm20(q.t),rows=protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.type==='C'||x.ownerRole===view)&&(!text||searchNorm20(x.concept+' '+x.cat).includes(text))&&(!q.cat||x.cat===q.cat)&&(!q.p||x.ownerRole===q.p)&&(!q.ty||x.type===q.ty));
+ return `<div style="padding:8px 0"><b>Movimientos verificados (${rows.length})</b><small> · Firebase + auditoría</small></div>`+rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?NAMES.S:NAMES.J} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')+(rows.length?'':'<p class="mu">Sin movimientos nuevos en esta vista.</p>');
+}
+function disputeNotice45(){const mine=pendingDisputes47();return mine.length&&tab!=='movs'?`<div class="card" style="border:2px solid #d59d39"><b>⚠️ ${mine.length} impugnación(es) por resolver</b><p>Revisa, corrige o rechaza las solicitudes recibidas.</p><button class="btn g" onclick="tab='movs';render()">Resolver impugnaciones</button></div>`:'';}
 function renderMovementList20(){
   const t=searchNorm20(q.t);
   const l=items(ym).filter(i=>eV(i,view)!==0&&(!t||searchNorm20(i.name+' '+i.cat).includes(t))&&(!q.cat||i.cat===q.cat)&&(!q.p||i.payer===q.p)&&(!q.ty||i.type===q.ty)).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#lst').innerHTML=l.length?l.map(i=>`<div class="row" onclick="edit('${i.k}','${i.id}')"><div><b>${esc(i.name)}</b> ${i.amount<0?'<span class="tag">Devolución</span>':''} ${i.k==='f'?'<span class="tag">fijo</span>':''}<br><small>${i.date.slice(8)}/${i.date.slice(5,7)} · ${i.cat} · paga ${NAMES[i.payer]} · ${i.type==='C'?'Compartido':'Individual'}${i.personal?' · personal '+eur(i.personal):''}</small></div>
-  <div class="am">${eur(i.amount)}${view!=='C'?`<small>tu parte ${eur(eV(i,view))}</small>`:''}</div></div>`).join(''):'<small>No hay movimientos con estos filtros. Pulsa + para anotar un gasto.</small>';
+  $('#lst').innerHTML=(homeId?protectedMovementRows45():'')+(l.length?l.map(i=>`<div class="row" ${homeId?'':'onclick="edit(\''+i.k+'\',\''+i.id+'\')"'}><div><b>${esc(i.name)}</b> ${i.amount<0?'<span class="tag">Devolución</span>':''} ${i.k==='f'?'<span class="tag">fijo</span>':''}<br><small>${i.date.slice(8)}/${i.date.slice(5,7)} · ${i.cat} · paga ${NAMES[i.payer]} · ${i.type==='C'?'Compartido':'Individual'}${i.personal?' · personal '+eur(i.personal):''}</small></div>
+  <div class="am">${eur(i.amount)}${view!=='C'?`<small>tu parte ${eur(eV(i,view))}</small>`:''}</div></div>`).join(''):'<small>No hay movimientos anteriores con estos filtros.</small>')+(homeId?'<p class="mu">Archivo anterior: solo consulta. No está migrado ni protegido íntegramente.</p>':'');
 }
-function bulkCat(){const t=searchNorm20(q.t);if(!t&&!q.cat)return alert('Busca un comercio o selecciona una categoría primero.');const a=DB.exp.filter(i=>i.date.startsWith(ym)&&eV(i,view)!==0&&(!t||searchNorm20(i.concept+' '+i.cat).includes(t))&&(!q.cat||i.cat===q.cat)&&(!q.p||i.payer===q.p)&&(!q.ty||i.type===q.ty));if(!a.length)return alert('No hay gastos variables coincidentes');form('Reclasificar '+a.length+' gastos',[['cat','Nueva categoría','sel',CATS.map(c=>[c,c])]],{cat:a[0].cat},o=>{if(!confirm('Cambiar categoría de '+a.length+' gastos de '+ym+' a '+o.cat+'?'))return false;for(const x of a)x.cat=o.cat;save();});}
+function bulkCat(){if(homeId)return alert('La reclasificación masiva de gastos antiguos está desactivada hasta migrarlos de forma segura.');const t=searchNorm20(q.t);if(!t&&!q.cat)return alert('Busca un comercio o selecciona una categoría primero.');const a=DB.exp.filter(i=>i.date.startsWith(ym)&&eV(i,view)!==0&&(!t||searchNorm20(i.concept+' '+i.cat).includes(t))&&(!q.cat||i.cat===q.cat)&&(!q.p||i.payer===q.p)&&(!q.ty||i.type===q.ty));if(!a.length)return alert('No hay gastos variables coincidentes');form('Reclasificar '+a.length+' gastos',[['cat','Nueva categoría','sel',CATS.map(c=>[c,c])]],{cat:a[0].cat},o=>{if(!confirm('Cambiar categoría de '+a.length+' gastos de '+ym+' a '+o.cat+'?'))return false;for(const x of a)x.cat=o.cat;save();});}
 function edit(k,id){k==='v'?expForm(DB.exp.find(e=>e.id===id)):fixForm(DB.fix.find(f=>f.id===id))}
 function tplGo(id){const t=DB.tpl.find(x=>x.id===id);expForm({concept:t.name,cat:t.cat,payer:t.payer,type:t.type,split:t.split,amount:''},1)}
 
@@ -320,13 +609,21 @@ function form(title,fs,v,onSave,onDel){
   };
 }
 const bankOpts=()=>[['','Sin asignar'],...DB.accounts.map(a=>[a.id,esc(a.name)])];
+function openQuickExpense40(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  try { if(homeId && currentRole41())newProtected43();else expForm(); } catch(err) { console.error(err); alert("No se pudo abrir el formulario: "+err.message); }
+}
 function expForm(e,isNew){
-  e=e||{};const n=!e.id,base=n?{date:today().startsWith(ym)?today():ym+'-01',cat:'Supermercado',payer:view==='J'?'J':'S',type:'C',split:50,personal:0,...e}:e;
-  form(n?'Nuevo gasto':'Editar gasto',[['account','Cuenta de cargo','sel',bankOpts()],['concept','Concepto','text'],['amount','Importe total (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['payer','Quién lo paga','sel',PS],['type','Tipo','sel',TY],['personal','Importe personal incluido (€) — solo de quien paga, se descuenta del reparto','number'],['split',`% que corresponde a ${NAMES.S} (compartido)`,'number']],base,o=>{
+  if(homeId && !homeMeta?.roles?.[authUid])return alert('Tu identidad todavía no está verificada.');
+  if(homeId && e?.id && e.payer!==currentRole41())return suggestEdit41(e);if(homeId && e?.id)return alert('Movimiento antiguo: edición bloqueada en Beta 45 hasta migración auditada.');
+  e=e||{};const n=!e.id,base=n?{date:today().startsWith(ym)?today():ym+'-01',cat:'Supermercado',payer:currentRole41()||'S',type:'I',split:50,personal:0,...e}:e;
+  form(n?'Nuevo gasto':'Editar gasto',[['account','Cuenta de cargo','sel',bankOpts()],['concept','Concepto','text'],['amount','Importe total (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['payer','Quién lo paga','sel',n&&homeId?[[currentRole41(),NAMES[currentRole41()]]]:PS],['type','Tipo','sel',TY],['personal','Importe personal incluido (€) — solo de quien paga, se descuenta del reparto','number'],['split',`% que corresponde a ${NAMES.S} (compartido)`,'number']],base,o=>{
     if(!(e.amount<0?o.amount<0:o.amount>0)||!o.concept)return alert('Escribe concepto e importe con el signo correcto'),false;
+    if(homeId && n && o.payer!==currentRole41())return alert('Los gastos nuevos se registran con tu identidad. Usa una sugerencia para tu pareja.'),false;
+    if(homeId && o.type==='I' && o.payer!==currentRole41())return alert('Para gastos individuales de tu pareja utiliza «Sugerir cambio».') ,false;
     o.id=e.id||uid();if(o.type==='I')o.personal=0;
     n?DB.exp.push(o):DB.exp[DB.exp.findIndex(x=>x.id===o.id)]={...e,...o};save();
-  },n?null:()=>{DB.exp=DB.exp.filter(x=>x.id!==e.id);save()});
+  },n?null:()=>{if(homeId&&e.payer!==currentRole41())return alert('No puedes borrar movimientos de tu pareja.');DB.exp=DB.exp.filter(x=>x.id!==e.id);save()});
 }
 function fixForm(f){
   const n=!f,b=n?{day:1,cat:'Vivienda',payer:'S',type:'C',split:50,scope:'f'}:{...f,amount:fAmt(f,ym),scope:'f'};
@@ -409,13 +706,47 @@ function transferForm(t){if(DB.accounts.length<2)return alert('Necesitas dos cue
 
 /* --- Ajustes, copias de seguridad y plantillas --- */
 function pSet(){
-  return `<div class="card"><h3>Mi pareja</h3><p class="mu">Los nombres se sincronizan con el otro móvil.</p><button class="btn" onclick="editNames()">Cambiar nombres</button> <button class="btn g" onclick="editPhones()">Teléfonos Bizum</button></div>
+  return `${householdPanel39()}${suggestionsPanel41()}${eventsPanel42()}<div class="card"><h3>Mi pareja</h3><p class="mu">Los nombres se sincronizan con el otro móvil.</p><button class="btn" onclick="editNames()">Cambiar nombres</button> <button class="btn g" onclick="editPhones()">Teléfonos Bizum</button></div>
   <div class="card"><h3>Cuenta beta</h3><small>${esc(window.firebase?.apps?.length?firebase.auth().currentUser?.email||'':'')}</small><p><button class="btn g" onclick="firebase.auth().signOut()">Cerrar sesión</button></p></div>
-  <div class="card"><h3>Copia de seguridad</h3><div class="f2"><button class="btn g" onclick="dl('copia-cuentas.json',JSON.stringify(DB),'application/json')">Exportar JSON</button><button class="btn g" onclick="csvOut()">Exportar CSV/Excel</button></div>
+     <div class="card"><h3>Beta 35 · Preparación de usuarios independientes</h3>
+   <p class="mu">Esta versión mantiene la sincronización actual. No crees todavía una segunda cuenta para Juan: las reglas de seguridad y la migración de hogares aún no están activadas.</p>
+   <p><button class="btn g" onclick="migrationReport35()">Comprobar datos para migración</button></p>
+   <p><button class="btn g" onclick="previewMigration36()">Preparar paquete de migración (sin modificar Firebase)</button></p>
+   <p class="mu">El paquete se descarga en este móvil y contiene datos bancarios sensibles. No lo subas a GitHub ni lo compartas.</p>
+   <p><button class="btn g" onclick="permissionsPreview37()">Ver separación de permisos (simulación)</button></p>
+   <p class="mu">Simulación local: comprueba quién podría editar cada tipo de movimiento. No concede accesos reales.</p>
+   <p><button class="btn" onclick="auditLab38()">Beta 38 · Probar cambios, auditoría e impugnaciones</button></p>
+   <p class="mu">Laboratorio aislado: genera movimientos ficticios y registra eventos de prueba. No modifica la contabilidad ni Firebase.</p>
+   <p class="mu">El informe no modifica datos. Antes de migrar, conservaremos la copia de seguridad y verificaremos la separación entre registros personales y compartidos.</p></div>
+   <div class="card"><h3>Copia de seguridad</h3><div class="f2"><button class="btn g" onclick="dl('copia-cuentas.json',JSON.stringify(DB),'application/json')">Exportar JSON</button><button class="btn g" onclick="csvOut()">Exportar CSV/Excel</button></div>
   <p class="f2"><label style="margin:0">Importar JSON o CSV<input type="file" accept=".json,.csv" onchange="imp(this.files[0])"></label></p></div>
   <div class="card"><h3>Plantillas rápidas</h3>${DB.tpl.map(t=>`<div class="row" onclick="tplForm('${t.id}')"><div>⚡ ${esc(t.name)}<br><small>${t.cat} · paga ${NAMES[t.payer]} · ${t.type==='C'?t.split+'/'+(100-t.split):'individual'}</small></div></div>`).join('')}<p><button class="btn g" onclick="tplForm()">+ Plantilla</button></p></div>
   <div class="card"><h3>Apariencia</h3><button class="btn g" onclick="theme()">Cambiar modo claro/oscuro</button></div>`;
 }
+function migrationReport35(){
+ const d=DB, count=k=>Array.isArray(d[k])?d[k].length:0;
+ const ids=new Set(),duplicates=[];
+ for(const k of ['accounts','transfers','inc','exp','fix','goals','debtPayments'])for(const x of (d[k]||[])){
+  if(!x.id)continue;
+  if(ids.has(k+':'+x.id))duplicates.push(k+':'+x.id);
+  ids.add(k+':'+x.id);
+ }
+ const unknownAccounts=(d.accounts||[]).filter(a=>!['S','J'].includes(a.who));
+ const invalidLinks=(d.transfers||[]).filter(t=>!(d.accounts||[]).some(a=>a.id===t.from)||!(d.accounts||[]).some(a=>a.id===t.to));
+ const unassigned=(d.exp||[]).filter(x=>!['S','J'].includes(x.payer)).length+(d.inc||[]).filter(x=>!['S','J','C'].includes(x.who)).length;
+ const report=['ContabPareja Beta 36 · Informe previo a migración',
+  'Fecha: '+new Date().toISOString(),
+  'Cuentas: '+count('accounts'),'Gastos: '+count('exp'),'Ingresos: '+count('inc'),
+  'Transferencias: '+count('transfers'),'Liquidaciones: '+count('debtPayments'),
+  'Cuentas sin titular S/J: '+unknownAccounts.length,
+  'Transferencias con cuenta inexistente: '+invalidLinks.length,
+  'Movimientos sin titular reconocido: '+unassigned,
+  'Identificadores duplicados dentro de cada colección: '+duplicates.length,
+  '', 'ESTADO: NO MIGRADO. No se ha modificado Firebase.',
+  'La atribución del autor histórico de cambios no es deducible de este respaldo.'].join('\n');
+ alert(report);dl('informe-migracion-beta35.txt',report,'text/plain;charset=utf-8');
+}
+
 function tplForm(id){const t=DB.tpl.find(x=>x.id===id),n=!t;form(n?'Nueva plantilla':'Editar plantilla',[['name','Nombre','text'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['payer','Quién paga','sel',PS],['type','Tipo','sel',TY],['split',`% de ${NAMES.S}`,'number']],n?{cat:'Supermercado',payer:'S',type:'C',split:50}:t,o=>{if(!o.name)return false;n?DB.tpl.push({...o,id:uid()}):Object.assign(t,o);save()},n?null:()=>{DB.tpl=DB.tpl.filter(x=>x.id!==id);save()})}
 function editNames(){if(!baseline||busy)return alert('Espera a la sincronización.');form('Nombres de la pareja',[['S','Persona 1','text'],['J','Persona 2','text']],DB.names||{},o=>{o.S=o.S.trim();o.J=o.J.trim();if(!o.S||!o.J||o.S.length>40||o.J.length>40){alert('Introduce dos nombres de hasta 40 caracteres.');return false;}DB.names=o;save();});}
 function dl(n,t,ty){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()}
@@ -437,9 +768,109 @@ async function imp(f){
 }
 
 
+
+/* Beta 36: exportación de preparación de migración, exclusivamente local.
+   No cambia el esquema remoto, las reglas ni la sesión actual. */
+function previewMigration36(){
+ if(!baseline||busy||!ref)return alert('Espera a que termine la sincronización.');
+ const d=clone(DB),idOk=v=>typeof v==='string'&&v.length>0;
+ const errs=[],warnings=[];
+ const arrays=['accounts','transfers','inc','exp','fix','goals','debtPayments','tpl'];
+ for(const k of arrays){
+  if(!Array.isArray(d[k])){errs.push('Colección incorrecta: '+k);continue;}
+  const ids=new Set();for(const e of d[k]){
+   if(!e||!idOk(e.id)){errs.push('ID ausente en '+k);continue;}
+   if(ids.has(e.id))errs.push('ID duplicado en '+k+': '+e.id);ids.add(e.id);
+  }
+ }
+ const owner={S:'S',J:'J'};
+ const personal={S:{accounts:[],inc:[],exp:[],fix:[],goals:[]},J:{accounts:[],inc:[],exp:[],fix:[],goals:[]}};
+ const shared={accounts:[],inc:[],exp:[],fix:[],goals:[],transfers:clone(d.transfers),debtPayments:clone(d.debtPayments)};
+ function route(k,v,who){if(who==='S'||who==='J')personal[who][k].push(v);else{shared[k].push(v);if(who!=='C')warnings.push('Titular sin identificar en '+k+' / '+v.id);}}
+ for(const x of d.accounts)route('accounts',x,x.who);
+ for(const x of d.inc)route('inc',x,x.who);
+ for(const x of d.exp)route('exp',x,x.type==='I'?x.payer:'C');
+ for(const x of d.fix)route('fix',x,x.type==='I'?x.payer:'C');
+ for(const x of d.goals)route('goals',x,x.who);
+ const ids=new Set(d.accounts.map(x=>x.id));
+ for(const x of [...d.exp,...d.inc])if(x.account&&!ids.has(x.account))warnings.push('Cuenta inexistente para '+x.id);
+ for(const x of d.transfers)if(!ids.has(x.from)||!ids.has(x.to))warnings.push('Transferencia con cuenta inexistente: '+x.id);
+ const result={schema:'contabpareja-migration-preview-v1',status:'PREVISUALIZACION_NO_IMPORTAR',createdAt:new Date().toISOString(),source:{firebaseProject:CFG?.projectId||null,sourceUid:firebase.auth().currentUser?.uid||null},members:{S:{label:d.names?.S||'Sergio',authUid:null},J:{label:d.names?.J||'Juan',authUid:null}},personal,shared,legacyRemainder:{merchantRules:d.merchantRules,bud:d.bud,ov:d.ov,paid:d.paid,settled:d.settled,obj:d.obj,tpl:d.tpl,lastAIImport:d.lastAIImport},checks:{errors:errs,warnings},notice:'No contiene auditoría histórica. No importar sin validar identidad, permisos y conciliación.'};
+ const counts=`${d.accounts.length} cuentas, ${d.exp.length} gastos, ${d.inc.length} ingresos, ${d.transfers.length} traspasos y ${d.debtPayments.length} liquidaciones.`;
+ if(errs.length){alert('Se han encontrado '+errs.length+' errores. No se genera el paquete.\n'+errs.slice(0,5).join('\n'));return;}
+ if(!confirm('Paquete de preparación Beta 36.\n'+counts+'\nAdvertencias: '+warnings.length+'\n\nSolo se descargará un JSON en tu móvil. NO modifica Firebase. Contiene datos sensibles. ¿Descargar?'))return;
+ dl('ContabPareja_Beta36_PREVISUALIZACION_NO_IMPORTAR.json',JSON.stringify(result,null,2),'application/json');
+}
+/* Beta 37: simulador local, sin lectura/escritura adicional de Firebase.
+   No confundir la titularidad de un gasto con su autor histórico. */
+function permissionsPreview37(){
+ const d=DB, count=(a,fn)=>a.filter(fn).length;
+ const personalS=count(d.exp,x=>x.type==='I'&&x.payer==='S');
+ const personalJ=count(d.exp,x=>x.type==='I'&&x.payer==='J');
+ const shared=count(d.exp,x=>x.type==='C');
+ const unknown=count(d.exp,x=>!['S','J'].includes(x.payer)||!['I','C'].includes(x.type));
+ const bankS=count(d.accounts,x=>x.who==='S'),bankJ=count(d.accounts,x=>x.who==='J');
+ const report=[
+ 'BETA 37 · SIMULACIÓN DE PERMISOS (NO ACTIVADOS)',
+ 'Gastos personales Sergio: '+personalS+' · editaría Sergio',
+ 'Gastos personales Juan: '+personalJ+' · editaría Juan',
+ 'Gastos compartidos: '+shared+' · cambios auditados y visibles para ambos',
+ 'Gastos con clasificación no reconocida: '+unknown,
+ 'Cuentas Sergio: '+bankS+' · cuentas Juan: '+bankJ,
+ '',
+ 'Cada persona podría leer el libro compartido; solo su propietario podría editar un registro personal.',
+ 'La impugnación se guardaría como evento independiente, sin borrar ni sobrescribir el movimiento.',
+ 'IMPORTANTE: el pagador/titular NO demuestra quién creó un registro antiguo.',
+ 'ESTADO: SOLO SIMULACIÓN. Los accesos y permisos reales aún NO están activados.'
+ ].join('\n');
+ alert(report);
+}
+
+/* Beta 38: prototipo de flujo de auditoría e impugnaciones, aislado de los datos reales.
+   No confiere permisos reales. Se requiere backend y reglas antes de producción. */
+function auditLab38(){
+ const d=document.createElement('div');d.className='md';
+ const demo={id:'DEMO-38',concept:'Compra de prueba',amount:20,type:'C',owner:'S',status:'active'};
+ const events=[];let actor='S';
+ const stamp=()=>new Date().toISOString();
+ const log=(kind,before,after,reason='')=>events.push({eventId:crypto.randomUUID(),kind,actor,at:stamp(),recordId:demo.id,before:clone(before),after:clone(after),reason});
+ const safe=x=>esc(x);
+ function draw(){
+  d.innerHTML=`<div class="sheet"><h3>Beta 38 · Laboratorio local (no vinculante)</h3>
+  <p class="mu">Solo datos ficticios en memoria. Al cerrar se descartan. No se envían a Firebase.</p>
+  <label>Simular usuario<select id="labActor"><option value="S" ${actor==='S'?'selected':''}>Sergio</option><option value="J" ${actor==='J'?'selected':''}>Juan</option></select></label>
+  <div class="card"><b>${safe(demo.concept)}</b><p>${eur(demo.amount)} · ${demo.type==='C'?'Compartido':'Personal de Sergio'} · ${demo.status==='active'?'Activo':'Anulado'}</p>
+  <div class="f2"><button class="btn g" id="labEdit">Editar</button><button class="btn g" id="labDispute">Impugnar</button><button class="btn d" id="labVoid">Anular</button></div></div>
+  <div class="card"><h3>Historial de prueba (${events.length})</h3>${events.map(e=>`<div class="row"><div><b>${safe(e.kind)}</b> · ${safe(e.actor)}<br><small>${safe(e.at)}${e.reason?' · '+safe(e.reason):''}</small></div></div>`).join('')||'<small>Aún no hay eventos.</small>'}</div>
+  <div class="f2"><button class="btn g" id="labExport">Exportar prueba</button><button class="btn g" id="labClose">Cerrar</button></div></div>`;
+  d.querySelector('#labActor').onchange=e=>{actor=e.target.value;draw();};
+  d.querySelector('#labEdit').onclick=()=>{
+   if(demo.status!=='active')return alert('Un movimiento anulado no se edita.');
+   if(demo.type==='I'&&actor!==demo.owner)return alert('PERMISO DENEGADO: solo el propietario puede editar un movimiento personal.');
+   const v=prompt('Nuevo importe ficticio (€)',String(demo.amount));if(v===null)return;
+   const n=Number(v.replace(',','.'));if(!Number.isFinite(n)||n<=0||n>100000)return alert('Importe incorrecto');
+   const before=clone(demo);demo.amount=Math.round(n*100)/100;log('edición',before,demo);draw();
+  };
+  d.querySelector('#labDispute').onclick=()=>{
+   const reason=prompt('Motivo de la impugnación (obligatorio)');if(reason===null)return;
+   if(!reason.trim())return alert('Indica el motivo');
+   log('impugnación',demo,demo,reason.trim().slice(0,300));draw();
+  };
+  d.querySelector('#labVoid').onclick=()=>{
+   if(demo.status!=='active')return alert('Ya está anulado');
+   if(demo.type==='I'&&actor!==demo.owner)return alert('PERMISO DENEGADO');
+   if(!confirm('¿Anular el movimiento ficticio? Se conservará el historial.'))return;
+   const before=clone(demo);demo.status='void';log('anulación',before,demo);draw();
+  };
+  d.querySelector('#labExport').onclick=()=>dl('Beta38_auditoria_FICTICIA.json',JSON.stringify({demo,events,warning:'PRUEBA LOCAL. NO ES AUDITORÍA REMOTA NI PRUEBA DE SEGURIDAD.'},null,2),'application/json');
+  d.querySelector('#labClose').onclick=()=>d.remove();
+ }
+ document.body.appendChild(d);draw();
+}
+
 /* ===== PWA: manifiesto en línea ===== */
 const ic="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#0f766e"/><text x="48" y="64" font-size="52" text-anchor="middle" fill="#fff" font-family="sans-serif">€</text></svg>');
-$('#mf').href=URL.createObjectURL(new Blob([JSON.stringify({name:'ContabPareja Beta',short_name:'Pareja Beta',display:'standalone',start_url:location.href,background_color:'#0e1514',theme_color:'#0f766e',icons:[{src:ic,sizes:'any',type:'image/svg+xml'}]})],{type:'application/manifest+json'}));
+$('#mf').href=URL.createObjectURL(new Blob([JSON.stringify({name:'ContabPareja Beta 38',short_name:'Pareja Beta 38',display:'standalone',start_url:location.href,background_color:'#0e1514',theme_color:'#0f766e',icons:[{src:ic,sizes:'any',type:'image/svg+xml'}]})],{type:'application/manifest+json'}));
 
 const firebaseConfig = {
  apiKey: "AIzaSyAf5Nf_sxZJEDXX0HnD90_Rx1v20m3CIwo",
@@ -507,8 +938,8 @@ function openAI(){
  const transferMatch=(r,db)=>db.transfers.some(t=>(t.date===r.date||t.id===r.matchId)&&Math.round(t.amount*100)===Math.round(r.amount*100)&&t.from===(r.direction<0?r.account:r.other)&&t.to===(r.direction<0?r.other:r.account));
  const readyTransfer=r=>r.kind==='transferencia'&&['S','J'].includes(r.payer)&&r.direction&&r.account&&r.other&&r.account!==r.other&&validDate(r.date)&&r.amount>0&&DB.accounts.some(a=>a.id===r.account&&a.date<=r.date)&&DB.accounts.some(a=>a.id===r.other&&a.date<=r.date);
  const selectable=r=>groupOf(r)<2||(groupOf(r)===4&&readyTransfer(r))||(groupOf(r)===7&&r.direction>=0&&!!r.account&&DB.accounts.some(a=>a.id===r.account&&a.date<=r.date)&&!!r.payer&&validDate(r.date)&&r.amount>0&&!duplicate(r,DB));
- const parseBank=t=>{if(!/fecha\s+f\.\s*valor\s+concepto\s+importe\s+saldo/i.test(t))return null;const re=/^\s*(\d{2})\/(\d{2})\/(\d{4})[ \t]+\d{2}-\d{2}\b/gm;const hits=[...t.matchAll(re)];if(!hits.length)return null;const source=ibans(t.slice(0,hits[0].index))[0];const result=[];for(let i=0;i<hits.length;i++){const h=hits[i];let body=t.slice(h.index+h[0].length,hits[i+1]?.index??t.length).split(/Extracto de movimientos de cuenta|CUENTA EN EUR:|Fecha\s+F\.\s*valor/i)[0];const nums=[...body.matchAll(/(?<![\d.,])[-+−]?\s*\d+(?:\.\d{3})*,\d{2}(?![\d.,])/g)];if(nums.length!==2)return null;const number=x=>Number(x.replace(/\s|\./g,'').replace(',','.').replace('−','-'));const amount=number(nums[0][0]),balance=number(nums[1][0]);const date=`${h[3]}-${h[2]}-${h[1]}`;if(!validDate(date)||!amount||!Number.isFinite(balance))return null;if(result.length&&Math.abs(Math.round((result.at(-1).balance+amount-balance)*100))>0)return null;const concept=(body.slice(0,nums[0].index)+' '+body.slice(nums[1].index+nums[1][0].length)).replace(/\s+/g,' ').trim().slice(0,200);const n=norm(concept);let kind=/traspaso/.test(n)?'transferencia':amount>0&&/devolop|devolucion|retrocesion|reembolso/.test(n)?'devolucion':/bizum|transferencia|trsf/.test(n)&&!/nomina/.test(n)?'dudoso':amount<0?'gasto':'ingreso';let cat=/vodafone|avatel|flexa|movistar|orange|digi|telefonica/.test(n)?'Internet/Móvil':/mercadona|carrefour|lidl|aldi|consum/.test(n)?'Supermercado':/repsol|petroprix|ballenoil|cepsa|murcia iii\s*-\s*esparragal/.test(n)?'Gasolina':/seguro/.test(n)?'Seguros':/peluquer|pelo/.test(n)?'Cuidado personal':/hipoteca/.test(n)?'Vivienda':'Otros';result.push(identify({kind,concept:redact(concept),amount:Math.abs(amount),balance,direction:Math.sign(amount),date,cat,account:'',other:'',payer:'',type:'C',split:50,use:false},source,body));}return result;};
- const makeRow17=(concept,amount,balance,date,valueDate,body)=>{const n=norm(concept);const ambiguous=/bizum|transferencia|trsf|traspaso/.test(n);const kind=ambiguous&&!/nomina/.test(n)?'dudoso':amount>0&&/devolop|devolucion|reembolso|retrocesion/.test(n)?'devolucion':amount<0?'gasto':'ingreso';const r=identify({kind,concept:redact(concept),amount:Math.abs(amount),balance,direction:Math.sign(amount),date,valueDate,cat:'Otros',account:el('[data-source]').value,other:'',payer:'',type:'C',split:50,use:false},null,body);if(ambiguous&&r.kind==='dudoso'&&!r.transferClass)r.transferClass='unknown';return r;};
+ const parseBank=t=>{if(!/fecha\s+f\.\s*valor\s+concepto\s+importe\s+saldo/i.test(t))return null;const re=/^\s*(\d{2})\/(\d{2})\/(\d{4})[ \t]+\d{2}-\d{2}\b/gm;const hits=[...t.matchAll(re)];if(!hits.length)return null;const source=ibans(t.slice(0,hits[0].index))[0];const result=[];for(let i=0;i<hits.length;i++){const h=hits[i];let body=t.slice(h.index+h[0].length,hits[i+1]?.index??t.length).split(/Extracto de movimientos de cuenta|CUENTA EN EUR:|Fecha\s+F\.\s*valor/i)[0];const nums=[...body.matchAll(/(?<![\d.,])[-+−]?\s*\d+(?:\.\d{3})*,\d{2}(?![\d.,])/g)];if(nums.length!==2)return null;const number=x=>Number(x.replace(/\s|\./g,'').replace(',','.').replace('−','-'));const amount=number(nums[0][0]),balance=number(nums[1][0]);const date=`${h[3]}-${h[2]}-${h[1]}`;if(!validDate(date)||!amount||!Number.isFinite(balance))return null;if(result.length&&Math.abs(Math.round((result.at(-1).balance+amount-balance)*100))>0)return null;const concept=(body.slice(0,nums[0].index)+' '+body.slice(nums[1].index+nums[1][0].length)).replace(/\s+/g,' ').trim().slice(0,200);const n=norm(concept);let kind=/traspaso/.test(n)?'transferencia':amount>0&&/devolop|devolucion|retrocesion|reembolso/.test(n)?'devolucion':/bizum|transferencia|trsf/.test(n)&&!/nomina/.test(n)?'dudoso':amount<0?'gasto':'ingreso';let cat=/vodafone|avatel|flexa|movistar|orange|digi|telefonica/.test(n)?'Internet/Móvil':/mercadona|carrefour|lidl|aldi|consum/.test(n)?'Supermercado':/repsol|petroprix|ballenoil|cepsa|murcia iii\s*-\s*esparragal/.test(n)?'Gasolina':/seguro/.test(n)?'Seguros':/peluquer|pelo/.test(n)?'Cuidado personal':/hipoteca/.test(n)?'Vivienda':'Otros';result.push(identify({kind,concept:redact(concept),amount:Math.abs(amount),balance,direction:Math.sign(amount),date,cat,account:'',other:'',payer:'',type:'I',split:50,use:false},source,body));}return result;};
+ const makeRow17=(concept,amount,balance,date,valueDate,body)=>{const n=norm(concept);const ambiguous=/bizum|transferencia|trsf|traspaso/.test(n);const kind=ambiguous&&!/nomina/.test(n)?'dudoso':amount>0&&/devolop|devolucion|reembolso|retrocesion/.test(n)?'devolucion':amount<0?'gasto':'ingreso';const r=identify({kind,concept:redact(concept),amount:Math.abs(amount),balance,direction:Math.sign(amount),date,valueDate,cat:'Otros',account:el('[data-source]').value,other:'',payer:'',type:'I',split:50,use:false},null,body);if(ambiguous&&r.kind==='dudoso'&&!r.transferClass)r.transferClass='unknown';return r;};
  const verify17=a=>{if(!a.length)throw Error('No se encontraron movimientos');a.reverse();for(let i=1;i<a.length;i++)if(Math.round((a[i-1].balance+a[i].direction*a[i].amount-a[i].balance)*100)!==0)throw Error('Los saldos del extracto no cuadran. No se permite importar.');return a;};
  const parseCSV17=t=>{if(!/^\s*Fecha,Concepto,Saldo,Importe,/i.test(t))return null;const lines=[];let row=[],v='',quoted=false;for(let i=0;i<t.length;i++){const c=t[i];if(c==='"'){if(quoted&&t[i+1]==='"'){v+='"';i++;}else quoted=!quoted;}else if(!quoted&&(c===','||c==='\n')){row.push(v.trim());v='';if(c==='\n'){lines.push(row);row=[];}}else if(c!=='\r')v+=c;}if(v||row.length){row.push(v.trim());lines.push(row);}if(quoted)throw Error('CSV incompleto');const a=[];for(const x of lines.slice(1)){if(!/^\d{2}-\d{2}-\d{4}$/.test(x[0]))continue;const date=x[0].split('-').reverse().join('-'),amount=Number(x[3]?.replace(/ EUR$/i,'')),balance=Number(x[2]?.replace(/ EUR$/i,''));if(!validDate(date)||!amount||!Number.isFinite(balance))throw Error('Fila CSV inválida');const r=makeRow17(x[1],amount,balance,date,x[5]?.slice(0,10),x.join(' '));if(r.kind==='gasto'&&!merchantInfo(x[1]).cat&&!/tarjeta|recibo|comision/.test(norm(x[1]))){r.kind='dudoso';r.transferClass='unknown';}a.push(r);}return verify17(a);};
  const parseBBVA17=t=>{if(!/Fecha\s+Concepto\s+Importe\s+Saldo/i.test(t)||!/Fecha valor/i.test(t))return null;const hits=[...t.matchAll(/(?:^|\n)\s*(\d{2})\/(\d{2})\/(\d{4})\s+/g)];if(!hits.length)return null;const a=[];for(let i=0;i<hits.length;i++){const h=hits[i],body=t.slice(h.index+h[0].length,hits[i+1]?.index??t.length).split(/BANCO BILBAO VIZCAYA/i)[0];const nums=[...body.matchAll(/[-+−]?\s*\d+(?:\.\d{3})*,\d{2}\s*€/g)];if(nums.length!==2)throw Error('Fila BBVA no verificable');const num=x=>Number(x.replace(/[\s€.]/g,'').replace(',','.').replace('−','-'));const amount=num(nums[0][0]),balance=num(nums[1][0]);const vd=body.match(/Fecha valor\s+(\d{2})\/(\d{2})\/(\d{4})/i);const concept=body.replace(/Fecha valor\s+\d{2}\/\d{2}\/\d{4}/i,'').replace(/[-+−]?\s*\d+(?:\.\d{3})*,\d{2}\s*€/g,'').replace(/\s+/g,' ').trim();a.push(makeRow17(concept,amount,balance,`${h[3]}-${h[2]}-${h[1]}`,vd?`${vd[3]}-${vd[2]}-${vd[1]}`:'',body));}return verify17(a);};
