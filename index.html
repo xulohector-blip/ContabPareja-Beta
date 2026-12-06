@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 60 · Contabilidad diaria</title>
+<title>ContabPareja Beta 61 · Contabilidad diaria</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -72,7 +72,7 @@ header{position:relative;padding-top:27px}
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 60</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 61</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -85,7 +85,7 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 60</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
+  <h3>ContabPareja · Beta 61</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<div style="display:flex;gap:8px;align-items:center"><input id="pw" type="password" autocomplete="current-password" style="flex:1;min-width:0"><button type="button" class="btn g" id="pw-eye" onclick="togglePassword60()" aria-label="Mostrar contraseña" aria-pressed="false">👁 Ver</button></div></label><p><button class="btn g" type="button" onclick="resetPassword60()">¿Has olvidado tu contraseña?</button></p>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -260,17 +260,20 @@ function suggestEdit41(e){return createSuggestion41('edit',e.id,e);}
 async function decideSuggestion41(id,accept){
  const p=suggestions41.find(x=>x.id===id);if(!p||p.status!=='pending'||p.targetRole!==currentRole41())return alert('No puedes resolver esta propuesta.');
  if(!confirm((accept?'Aceptar':'Rechazar')+' la sugerencia de '+p.concept+'?'))return;
- const doc=suggestionsRef41().doc(id),target=ref;
+ const doc=suggestionsRef41().doc(id);
  try{
  await firebase.firestore().runTransaction(async tx=>{
-  const [sp,ds]=await Promise.all([tx.get(doc),tx.get(target)]);if(!sp.exists||sp.data().status!=='pending')throw Error('Ya fue resuelta');
+  const sp=await tx.get(doc);if(!sp.exists||sp.data().status!=='pending')throw Error('Ya fue resuelta');
   const prop=sp.data();if(prop.targetRole!==currentRole41())throw Error('No eres el destinatario');
-  if(accept){const db={...empty(),...(ds.exists?ds.data().d:{})};
-   if(prop.kind==='edit'){
-    const ix=db.exp.findIndex(x=>x.id===prop.targetId);if(ix<0||db.exp[ix].payer!==currentRole41()||db.exp[ix].type!=='I')throw Error('El gasto original cambió; revisa antes de aceptar');
-    db.exp[ix]={...db.exp[ix],concept:prop.concept,amount:prop.amount,date:prop.date,cat:prop.cat};
-   }else db.exp.push({id:crypto.randomUUID(),concept:prop.concept,amount:prop.amount,date:prop.date,cat:prop.cat,payer:currentRole41(),type:'I',personal:0,split:50,account:''});
-   tx.set(target,{d:db});
+  if(accept){
+   if(prop.kind!=='new')throw Error('El libro histórico está congelado. Rechaza esta propuesta y utiliza la impugnación del movimiento protegido.');
+   const amountCents=cents43(prop.amount),concept=String(prop.concept||'').trim();
+   if(!concept||concept.length>200||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>100000000||!validDebtDate(prop.date)||!CATS.includes(prop.cat))throw Error('Datos de propuesta no válidos');
+   const mid='proposal61_'+id, mov=h43().collection('movimientos43').doc(mid), audit=h43().collection('auditoria43').doc(mid+'_1');
+   const existing=await tx.get(mov);if(existing.exists)throw Error('La propuesta ya tiene un movimiento asociado');
+   const now=firebase.firestore.FieldValue.serverTimestamp();
+   tx.set(mov,{concept,amountCents,date:prop.date,cat:prop.cat,type:'I',ownerUid:authUid,ownerRole:currentRole41(),version:1,createdAt:now,updatedAt:now});
+   tx.set(audit,{movementId:mid,version:1,action:'create',actorUid:authUid,concept,amountCents,createdAt:now});
   }
   tx.update(doc,{status:accept?'accepted':'rejected',decidedBy:authUid,decidedAt:firebase.firestore.FieldValue.serverTimestamp()});
   const evt=firebase.firestore().collection('parejas39').doc(homeId).collection('eventos42').doc(id);
@@ -287,7 +290,7 @@ function suggestionsPanel41(){
  <button class="btn" onclick="createSuggestion41('new')">+ Sugerir gasto a ${esc(NAMES[otherRole41()])}</button>
  ${pending.map(x=>`<div class="row"><div><b>${esc(x.concept)}</b> · ${eur(x.amount)}<br><small>${esc(x.reason||'')} · ${esc(x.kind==='edit'?'Modificar':'Añadir')}</small><br><button class="btn" onclick="decideSuggestion41('${x.id}',true)">Aceptar</button> <button class="btn g" onclick="decideSuggestion41('${x.id}',false)">Rechazar</button></div></div>`).join('')||'<p class="mu">Sin sugerencias pendientes para ti.</p>'}
  <details><summary>Mis sugerencias enviadas (${sent.length})</summary>${sent.map(x=>`<p><small>${esc(x.concept)} · ${eur(x.amount)} · ${esc(x.status)}</small></p>`).join('')}</details>
- <p class="mu">Las sugerencias no modifican por sí solas el libro protegido. Comprueba los permisos del servidor antes de utilizar datos sensibles.</p></div>`;
+ <p class="mu">Las nuevas sugerencias aceptadas crean un gasto individual auditado. Las correcciones del libro histórico están bloqueadas; utiliza impugnaciones para movimientos protegidos.</p></div>`;
 }
 function togglePassword60(){
  const input=$('#pw'),btn=$('#pw-eye');const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'Ocultar':'👁 Ver';btn.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');btn.setAttribute('aria-pressed',String(show));
@@ -373,7 +376,9 @@ function disputeInbox47(){const pending=pendingDisputes47();if(!pending.length)r
 /* Beta 55: liquidaciones inmutables, fuera del documento heredado congelado. */
 function payments53(month){return settlements53.filter(x=>x.month===month)}
 function paymentDelta53(month){return payments53(month).reduce((n,p)=>n+(p.fromRole==='J'?p.amountCents:-p.amountCents),0)}
+let paymentBusy61=false;
 async function recordSettlement53(){
+ if(paymentBusy61)return;
  if(syncError44||syncPending44||!homeId||!authUid)return alert('Espera a que termine la sincronización.');
  const f=combinedFinance48(),d=Math.round(f.debt*100),from=d>0?'J':'S';
  if(!d)return alert('No hay deuda pendiente.');
@@ -383,6 +388,7 @@ async function recordSettlement53(){
  if(!Number.isSafeInteger(cents)||cents<=0||cents>Math.abs(d)||!validDebtDate(date)||date.slice(0,7)!==ym)return alert('Revisa el importe y la fecha.');
  if(!confirm('Registrar un pago DECLARADO de '+eur(cents/100)+'? No supone verificación bancaria. Una vez guardado no se puede borrar.'))return;
  const id=crypto.randomUUID();
+ paymentBusy61=true;
  try{
   // Beta 56: vuelve a leer los pagos del servidor antes de registrar.
   // Evita duplicados accidentales y pagos superiores a la deuda si otro móvil acaba de pagar.
@@ -403,7 +409,7 @@ async function recordSettlement53(){
    return alert('La deuda ha cambiado en otro dispositivo. Actualiza la página y revisa el saldo antes de pagar.');
   await h43().collection('liquidaciones53').doc(id).set({month:ym,date,fromUid:authUid,fromRole:from,toRole:from==='S'?'J':'S',amountCents:cents,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:'declared'});
   alert('Pago declarado registrado. Pide al otro usuario que confirme el ingreso; no está conciliado con el banco.');
- }catch(e){alert('Firebase rechazó el pago: '+e.message)}
+ }catch(e){alert('Firebase rechazó el pago: '+e.message)}finally{paymentBusy61=false;}
 }
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
