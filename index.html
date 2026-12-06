@@ -180,12 +180,13 @@ function settle(m){
   const paid=Math.round(payments.reduce((n,p)=>n+(p.from==='J'?p.amount:-p.amount),0)*100)/100;
   return {ps,pj,gross,paid,payments,d:Math.round((gross-paid)*100)/100};
 }
+const validDebtDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 async function recordDebtPayment(){
  if(busy||!ref||!baseline)return alert('Necesitas sincronización activa.');
  const month=ym,st=settle(month),from=document.getElementById('debtFrom')?.value;
  const amount=Number(document.getElementById('debtAmount')?.value);
  const date=document.getElementById('debtDate')?.value;
- if(!['S','J'].includes(from)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100||!validDate(date)||date.slice(0,7)!==month)return alert('Revisa pagador, importe y fecha. Deben corresponder al mes seleccionado.');
+ if(!['S','J'].includes(from)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100||!validDebtDate(date)||date.slice(0,7)!==month)return alert('Revisa pagador, importe y fecha. Deben corresponder al mes seleccionado.');
  if((st.d>0&&from!=='J')||(st.d<0&&from!=='S'))return alert('El pagador no coincide con quien debe dinero.');
  if(Math.round(amount*100)>Math.round(Math.abs(st.d)*100))return alert('El importe supera la deuda pendiente.');
  if(!confirm('Registrar liquidación de '+eur(amount)+' de '+NAMES[from]+' para '+NAMES[from==='S'?'J':'S']+'? Esto solo ajusta la deuda, NO el saldo de las cuentas.'))return;
