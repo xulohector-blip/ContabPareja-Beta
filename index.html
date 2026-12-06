@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 59 · Contabilidad diaria</title>
+<title>ContabPareja Beta 60 · Contabilidad diaria</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -72,7 +72,7 @@ header{position:relative;padding-top:27px}
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 59</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 60</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -85,9 +85,9 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 58</h3><small>Fase de preparación para cuentas individuales. Por ahora mantened la cuenta compartida de la Beta 34.</small>
+  <h3>ContabPareja · Beta 60</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
-  <label>Contraseña<input id="pw" type="password" autocomplete="current-password"></label>
+  <label>Contraseña<div style="display:flex;gap:8px;align-items:center"><input id="pw" type="password" autocomplete="current-password" style="flex:1;min-width:0"><button type="button" class="btn g" id="pw-eye" onclick="togglePassword60()" aria-label="Mostrar contraseña" aria-pressed="false">👁 Ver</button></div></label><p><button class="btn g" type="button" onclick="resetPassword60()">¿Has olvidado tu contraseña?</button></p>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
   <p><small id="lerr" class="neg"></small></p>
   
@@ -232,7 +232,7 @@ function householdPanel39(){
  const u=firebase.auth?.().currentUser;if(!u)return '';
  if(!homeId)return `<div class="card"><h3>Beta 39 · Hogares independientes</h3><p class="mu">Todavía no tienes un hogar Beta 39. La contabilidad antigua NO se importa automáticamente.</p><button class="btn" onclick="createHome39()">Crear hogar vacío</button> <button class="btn g" onclick="requestJoin39()">Solicitar acceso al hogar de mi pareja</button><p><button class="btn g" onclick="discoverHome()">Buscar mi hogar</button></p></div>`;
  const owner=homeId===u.uid;
- return `<div class="card"><h3>Beta 39 · Hogar conectado</h3><p class="mu">Rol: ${esc(homeMeta?.roles?.[u.uid]||'pendiente')} · Miembros: ${homeMeta?.memberUids?.length||1}/2</p><p><small>Código para invitar a Juan:</small><br><code>${esc(homeId)}</code></p>${owner?'<button class="btn g" onclick="listRequests39()">Revisar solicitudes de acceso</button>':''}<p class="mu">Esta beta separa hogares y requiere autorización para entrar. La auditoría obligatoria y el bloqueo de edición de movimientos ajenos aún NO están activados.</p></div>`;
+ return `<div class="card"><h3>Beta 39 · Hogar conectado</h3><p class="mu">Rol: ${esc(homeMeta?.roles?.[u.uid]||'pendiente')} · Miembros: ${homeMeta?.memberUids?.length||1}/2</p><p><small>Código para invitar a Juan:</small><br><code>${esc(homeId)}</code></p>${owner?'<button class="btn g" onclick="listRequests39()">Revisar solicitudes de acceso</button>':''}<p class="mu">Esta beta separa hogares y requiere autorización para entrar. Los movimientos protegidos tienen control de propietario y auditoría. El libro histórico está congelado; la seguridad depende de las reglas publicadas en Firebase.</p></div>`;
 }
 /* Beta 41: propuestas persistentes, sin alterar saldos hasta aprobación. */
 let suggestions41=[],unsubSuggestions41=null,events42=[],unsubEvents42=null;
@@ -287,7 +287,23 @@ function suggestionsPanel41(){
  <button class="btn" onclick="createSuggestion41('new')">+ Sugerir gasto a ${esc(NAMES[otherRole41()])}</button>
  ${pending.map(x=>`<div class="row"><div><b>${esc(x.concept)}</b> · ${eur(x.amount)}<br><small>${esc(x.reason||'')} · ${esc(x.kind==='edit'?'Modificar':'Añadir')}</small><br><button class="btn" onclick="decideSuggestion41('${x.id}',true)">Aceptar</button> <button class="btn g" onclick="decideSuggestion41('${x.id}',false)">Rechazar</button></div></div>`).join('')||'<p class="mu">Sin sugerencias pendientes para ti.</p>'}
  <details><summary>Mis sugerencias enviadas (${sent.length})</summary>${sent.map(x=>`<p><small>${esc(x.concept)} · ${eur(x.amount)} · ${esc(x.status)}</small></p>`).join('')}</details>
- <p class="mu">Fase de pruebas: la protección completa del libro contable y su auditoría obligatoria todavía no están activadas. No introduzcas datos bancarios reales.</p></div>`;
+ <p class="mu">Las sugerencias no modifican por sí solas el libro protegido. Comprueba los permisos del servidor antes de utilizar datos sensibles.</p></div>`;
+}
+function togglePassword60(){
+ const input=$('#pw'),btn=$('#pw-eye');const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'Ocultar':'👁 Ver';btn.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');btn.setAttribute('aria-pressed',String(show));
+}
+async function resetPassword60(){
+ const email=$('#em').value.trim();if(!email)return $('#lerr').textContent='Escribe primero tu correo electrónico.';
+ if(!confirm('¿Enviar instrucciones de recuperación a '+email+'?'))return;
+ try{await firebase.auth().sendPasswordResetEmail(email);$('#lerr').textContent='Si el correo está registrado, recibirás instrucciones. Revisa también spam.';}
+ catch(e){$('#lerr').textContent='No se pudo solicitar la recuperación: '+e.message;}
+}
+function history60(id){
+ const x=protected43.find(v=>v.id===id);if(!x)return alert('Movimiento no disponible');
+ const events=protectedEvents43.filter(a=>a.movementId===id).sort((a,b)=>a.version-b.version);
+ if(!events.length)return alert('No hay eventos de auditoría descargados para este movimiento.');
+ const lines=events.map((a,i)=>{const prev=events[i-1];const when=a.createdAt?.toDate?.()?.toLocaleString('es-ES')||'Fecha pendiente';const role=homeMeta?.roles?.[a.actorUid];return `Versión ${a.version} · ${a.action==='create'?'Creación':'Modificación'}\n${when} · ${role?NAMES[role]:'Usuario registrado'}\nImporte: ${prev?eur(prev.amountCents/100)+' → ':''}${eur(a.amountCents/100)}\nConcepto: ${prev?prev.concept+' → ':''}${a.concept}`;});
+ alert('HISTORIAL · '+x.concept+'\n\n'+lines.join('\n\n'));
 }
 function login(create){
   const a=firebase.auth(),e=$('#em').value,p=$('#pw').value;
@@ -394,7 +410,7 @@ function settlementBox53(){
  return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
  <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 56: se revisan pagos recientes antes de guardar para reducir duplicados accidentales.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
- ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:'<p class="mu">Solo la persona deudora puede declarar un pago.</p>'}
+ ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:`<p class="mu">Solo ${esc(NAMES[d>0?'J':'S'])} puede registrar el pago de esta deuda.</p>`}
  </details>`;
 }
 /* Beta 55: migración transaccional sin borrar originales.
@@ -501,7 +517,7 @@ function secure43Panel(){
  return `<div class="card"><h3>🛡️ Beta 46 · Libro auditado (diagnóstico)</h3><p class="mu">Registro nuevo, separado del libro anterior. No suma dos veces en los paneles existentes. Cada modificación exige un evento de auditoría en la misma operación.</p><button class="btn" onclick="newProtected43()">+ Añadir movimiento protegido</button> <button class="btn g" onclick="exportProtected44()">Exportar respaldo JSON</button><p class="mu">${syncPending44?'⏳ Esperando confirmación de Firebase':syncError44?'⚠️ '+esc(syncError44):'✓ Vista de movimientos confirmados por Firebase'}</p></div>
  <div class="card"><h3>Resumen protegido · ${esc(ym)}</h3><p>Mis gastos registrados: <b>${eur(sum(own))}</b></p><p>Gastos compartidos registrados: <b>${eur(sum(shared))}</b></p><p>Total registrado: <b>${eur(sum(month))}</b></p><small>Importes completos. El reparto y las deudas del libro antiguo no se recalculan aquí.</small></div>
  ${myDisputes.length?`<div class="card" style="border:2px solid #d59d39"><h3>⚠️ ${myDisputes.length} impugnación(es) recibida(s)</h3>${myDisputes.map(x=>`<div class="row"><div><b>${esc(protected43.find(y=>y.id===x.movementId)?.concept||'Movimiento')}</b><br><small>${esc(x.reason)}</small></div></div>`).join('')}<small>Para corregir un movimiento, abre el registro y edítalo; la impugnación permanece como constancia.</small></div>`:''}
- <div class="card"><h3>Movimientos (${month.length})</h3>${month.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?esc(NAMES.S):esc(NAMES.J)} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')||'<p class="mu">No hay movimientos protegidos este mes.</p>'}</div>
+ <div class="card"><h3>Movimientos (${month.length})</h3>${month.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?esc(NAMES.S):esc(NAMES.J)} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="history60('${x.id}')">Historial</button> <button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')||'<p class="mu">No hay movimientos protegidos este mes.</p>'}</div>
  <div class="card"><h3>Historial inmutable (${protectedEvents43.length})</h3>${protectedEvents43.slice().sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,30).map(x=>`<div class="row"><div><b>${x.action==='create'?'Alta':'Edición'} · ${esc(x.concept)}</b><br><small>Versión ${x.version} · ${eur(x.amountCents/100)} · ${x.createdAt?.toDate?esc(x.createdAt.toDate().toLocaleString('es-ES')):'Pendiente'}</small></div></div>`).join('')||'<p class="mu">Sin eventos.</p>'}</div>
  <div class="card"><h3>Impugnaciones enviadas (${sent.length})</h3>${sent.map(x=>`<p><small>${esc(x.reason)} · ${x.status==='corrected'?'Corregida':x.status==='rejected'?'Rechazada':'Pendiente'}</small></p>`).join('')||'<p class="mu">Ninguna.</p>'}</div>`;
 }
@@ -768,7 +784,7 @@ function pMovs(){
 }
 function protectedMovementRows45(){
  const text=searchNorm20(q.t),rows=protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.type==='C'||x.ownerRole===view)&&(!text||searchNorm20(x.concept+' '+x.cat).includes(text))&&(!q.cat||x.cat===q.cat)&&(!q.p||x.ownerRole===q.p)&&(!q.ty||x.type===q.ty));
- return `<div style="padding:8px 0"><b>Movimientos verificados (${rows.length})</b><small> · Firebase + auditoría</small></div>`+rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?NAMES.S:NAMES.J} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')+(rows.length?'':'<p class="mu">Sin movimientos nuevos en esta vista.</p>');
+ return `<div style="padding:8px 0"><b>Movimientos verificados (${rows.length})</b><small> · Firebase + auditoría</small></div>`+rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><div><b>${esc(x.concept)}</b><br><small>${esc(x.date)} · ${esc(x.cat)} · ${x.type==='C'?'Compartido':'Individual'} · ${x.ownerRole==='S'?NAMES.S:NAMES.J} · v${x.version}</small></div><div style="text-align:right"><b>${eur(x.amountCents/100)}</b><br><button class="btn g" onclick="history60('${x.id}')">Historial</button> <button class="btn g" onclick="editProtected43('${x.id}')">${isMine43(x)?'Editar':'Impugnar'}</button></div></div>`).join('')+(rows.length?'':'<p class="mu">Sin movimientos nuevos en esta vista.</p>');
 }
 function disputeNotice45(){const mine=pendingDisputes47();return mine.length&&tab!=='movs'?`<div class="card" style="border:2px solid #d59d39"><b>⚠️ ${mine.length} impugnación(es) por resolver</b><p>Revisa, corrige o rechaza las solicitudes recibidas.</p><button class="btn g" onclick="tab='movs';render()">Resolver impugnaciones</button></div>`:'';}
 function renderMovementList20(){
