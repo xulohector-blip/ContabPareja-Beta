@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 57 · Versión visible</title>
+<title>ContabPareja Beta 58 · Panel renovado</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -55,11 +55,24 @@ canvas{max-height:260px}ol{padding-left:18px;margin:6px 0}
 .ai17 .sheet{max-height:85dvh;padding:10px;overflow:auto}.ai17 .card{padding:9px;margin-bottom:6px}.ai17 textarea{max-height:105px}.ai17 label{margin-bottom:5px}.ai17 input[type=file]{font-size:12px;width:100%}
 .version-label{position:absolute;right:12px;top:7px;font-size:11px;font-weight:700;color:var(--mu);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:3px 7px;z-index:2;pointer-events:none}
 header{position:relative;padding-top:27px}
+/* Beta 58: panel de uso diario */
+.dashboard-hero{background:linear-gradient(125deg,#115e59,#0f766e);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px;box-shadow:0 6px 20px #0002}
+.dashboard-hero small{color:#d2f6f0}.dashboard-hero strong{display:block;font-size:32px;line-height:1.3;margin:7px 0;font-variant-numeric:tabular-nums}
+.dashboard-hero .hero-sub{font-size:12px;color:#dcf7f3}
+.dashboard-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.dashboard-actions button{background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:12px 4px;font-size:12px;font-weight:650;min-height:60px}
+.dashboard-actions button span{display:block;font-size:20px;margin-bottom:3px}
+.dashboard-section{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px}
+.dashboard-section b{font-size:15px}.dashboard-section small{font-size:11px}
+.progress-track{height:11px;background:var(--bg);border-radius:12px;overflow:hidden;margin:12px 0 7px}.progress-track i{height:100%;display:block;background:var(--ac);border-radius:12px}
+.dashboard-cat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.dashboard-cat:last-child{border-bottom:0}.dashboard-cat small{display:block}
+
 </style>
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 57</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 58</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -72,7 +85,7 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 57</h3><small>Fase de preparación para cuentas individuales. Por ahora mantened la cuenta compartida de la Beta 34.</small>
+  <h3>ContabPareja · Beta 58</h3><small>Fase de preparación para cuentas individuales. Por ahora mantened la cuenta compartida de la Beta 34.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<input id="pw" type="password" autocomplete="current-password"></label>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -671,14 +684,44 @@ function combinedFinanceCard48(){
  <small>Este cálculo combina ambos libros sin escribir ni migrar datos. Los pagos de deuda del libro anterior ya están descontados; no registres liquidaciones nuevas basándote en esta vista hasta completar la migración y la conciliación.</small>
  </div>`;
 }
+function exportAuditedCSV58(){
+ if(!homeId)return alert('Necesitas una sesión con hogar activo.');
+ const rows=protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.ownerRole===view||x.type==='C')).sort((a,b)=>a.date.localeCompare(b.date));
+ const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const lines=[['fecha','concepto','importe_eur','categoria','tipo','propietario','version','id'].map(csvCell).join(';')];
+ for(const x of rows){const cents=view==='C'?x.amountCents:(x.type==='I'?(x.ownerRole===view?x.amountCents:0):(view==='S'?Math.floor(x.amountCents/2):x.amountCents-Math.floor(x.amountCents/2)));
+  if(!cents)continue;
+  lines.push([x.date,x.concept,(cents/100).toFixed(2).replace('.',','),x.cat,x.type==='C'?'Compartido':'Individual',x.ownerRole,x.version,x.id].map(csvCell).join(';'));
+ }
+ dl('ContabPareja_Auditados_'+ym+'_'+view+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+}
+function dashboard58(s,f,t){
+ const total=f.expenses;
+ const rows=t.rows.filter(x=>view==='C'||x.type==='C'||x.ownerRole===view);
+ const byCat=new Map();
+ rows.forEach(x=>{const amount=view==='C'?x.amountCents:(x.type==='I'?x.amountCents:(view==='S'?Math.floor(x.amountCents/2):x.amountCents-Math.floor(x.amountCents/2)));
+  byCat.set(x.cat||'Otros',(byCat.get(x.cat||'Otros')||0)+amount);
+ });
+ const ranked=[...byCat].sort((a,b)=>b[1]-a[1]).slice(0,4);
+ const spend=ranked.reduce((n,x)=>n+x[1],0);
+ const budget=Number(DB.bud?.[ym]||0);
+ const pct=budget>0?Math.min(100,Math.round(total/budget*100)):0;
+ return `<section class="dashboard-hero"><small>DISPONIBLE · ${esc(ym)}</small><strong>${eur(f.balance)}</strong><div class="hero-sub">Ingresos ${eur(s.inc)} · Gastos ${eur(total+s.f)} · Ahorro ${eur(s.sv)}</div></section>
+ <div class="dashboard-actions"><button onclick="newProtected43()"><span>➕</span>Nuevo gasto</button><button onclick="tab='movs';render()"><span>🧾</span>Movimientos</button><button onclick="openAI()"><span>✨</span>Importar / IA</button></div>
+ <div class="dashboard-section"><b>Resumen del mes</b><small>${view==='C'?'Hogar completo':esc(NAMES[view])}</small></div>
+ <div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',total],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
+ <div class="card"><div class="dashboard-section" style="margin:0 0 8px"><b>En qué se va el dinero</b><button class="btn g" style="padding:5px 9px;font-size:12px" onclick="tab='ana';render()">Ver análisis</button></div>
+ ${ranked.length?ranked.map(([cat,cents])=>`<div class="dashboard-cat"><div><b>${esc(cat)}</b><small>${spend?Math.round(cents/spend*100):0}% de estos gastos auditados</small></div><b>${eur(cents/100)}</b></div>`).join(''):'<small>No hay gastos auditados en esta vista.</small>'}
+ <p class="mu" style="margin-bottom:0">Distribución de gastos auditados; los fijos y otros movimientos no están incluidos en este desglose.</p></div>
+ <div class="card"><b>Exportación y respaldo</b><p class="mu">Descarga los movimientos auditados visibles en CSV o una copia JSON de ambos libros.</p><div class="f2"><button class="btn g" onclick="exportAuditedCSV58()">Exportar CSV</button><button class="btn g" onclick="exportComplete50()">Copia JSON</button></div></div>`;
+}
 function pHome(){
   const s=sum(ym,view),it=items(ym),st=settle(ym),f=combinedFinance48(),d=f.debt,ab=Math.abs(d);
   const t=protectedTotals46(); const extra=t.viewTotal/100;
   let sc=0,ind=0;it.forEach(i=>{const a=eV(i,view);i.type==='C'?sc+=a:ind+=a});
   const who=d>.005?`${NAMES.J} debe ${eur(ab)} a ${NAMES.S}`:d<-.005?`${NAMES.S} debe ${eur(ab)} a ${NAMES.J}`:'Estáis en paz';
   const done=DB.settled[ym];
-  return `${homeId?`<div class="card"><b>Gastos auditados · ${esc(ym)}</b><p>${eur(extra)}</p><small>Incluidos en los importes principales del Panel. Se mantienen en el libro protegido con su auditoría.</small><p><button class="btn" onclick="tab='movs';render()">Ver movimientos</button></p></div>`:''}${bankAlerts()}<div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',f.expenses],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
-  <div class="card big"><small>Disponible según presupuesto</small><b class="${f.balance<0?'neg':'pos'}">${eur(f.balance)}</b></div>
+  return `${dashboard58(s,f,t)}
   <div class="card"><small>${view==='C'?'Compartidos':'Compartidos (tu parte)'}: <b>${eur(sc + (view==='C'?t.shared/100:t.share/100))}</b> · Individuales: <b>${eur(ind + (view==='C'?(t.total-t.shared)/100:t.mine/100))}</b></small></div>
   <div class="card"><h3>Liquidación de gastos compartidos</h3>
   <p class="mu">${NAMES.S} ha pagado ${eur(st.ps + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='S').reduce((n,x)=>n+x.amountCents,0)/100)} · ${NAMES.J} ${eur(st.pj + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='J').reduce((n,x)=>n+x.amountCents,0)/100)}</p>
