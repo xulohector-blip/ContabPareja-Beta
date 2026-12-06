@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Mantiene la Beta 34-38 sin cambios; NO borres esta regla durante las pruebas.
+  match /hogares/{uid} {
+   allow read, write: if request.auth != null && request.auth.uid == uid;
+  }
+  match /parejas39/{hid} {
+   function signed() { return request.auth != null; }
+   function owner() { return signed() && resource.data.ownerUid == request.auth.uid; }
+   function member() { return signed() && request.auth.uid in resource.data.memberUids; }
+   allow get: if (signed() && hid == request.auth.uid) || member();
+   allow list: if member();
+   allow create: if signed() && hid == request.auth.uid
+    && request.resource.data.keys().hasOnly(['ownerUid','memberUids','roles','createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.memberUids == [request.auth.uid]
+    && request.resource.data.roles.keys().size() == 1
+    && request.resource.data.roles[request.auth.uid] == 'S';
+   allow update: if owner()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids','roles'])
+    && resource.data.memberUids == [request.auth.uid]
+    && request.resource.data.memberUids.size() == 2
+    && request.resource.data.memberUids[0] == request.auth.uid
+    && request.resource.data.memberUids[1] is string
+    && request.resource.data.memberUids[1] != request.auth.uid
+    && request.resource.data.roles.keys().size() == 2
+    && request.resource.data.roles[request.auth.uid] == 'S'
+    && request.resource.data.roles[request.resource.data.memberUids[1]] == 'J'
+    && exists(/databases/$(database)/documents/parejas39/$(hid)/solicitudes/$(request.resource.data.memberUids[1]));
+   allow delete: if false;
+   match /solicitudes/{uid} {
+    allow create: if request.auth != null && request.auth.uid == uid
+     && request.resource.data.keys().hasOnly(['uid','email','createdAt'])
+     && request.resource.data.uid == uid
+     && request.resource.data.email == request.auth.token.email;
+    allow read, delete: if request.auth != null && request.auth.uid == hid;
+    allow update: if false;
+   }
+   match /propuestas41/{proposalId} {
+    function isMember() { return request.auth != null && request.auth.uid in get(/databases/$(database)/documents/parejas39/$(hid)).data.memberUids; }
+    function role() { return get(/databases/$(database)/documents/parejas39/$(hid)).data.roles[request.auth.uid]; }
+    allow read: if isMember();
+    allow create: if isMember()
+      && request.resource.data.keys().hasOnly(['kind','targetId','targetRole','fromRole','fromUid','status','concept','amount','date','cat','reason','createdAt'])
+      && request.resource.data.fromUid == request.auth.uid
+      && request.resource.data.fromRole == role()
+      && request.resource.data.targetRole in ['S','J']
+      && request.resource.data.targetRole != role()
+      && request.resource.data.kind in ['new','edit']
+      && request.resource.data.status == 'pending'
+      && request.resource.data.concept is string
+      && request.resource.data.concept.size() > 0 && request.resource.data.concept.size() <= 200
+      && request.resource.data.reason is string && request.resource.data.reason.size() <= 400
+      && request.resource.data.amount is number && request.resource.data.amount > 0
+      && request.resource.data.date is string && request.resource.data.cat is string;
+    allow update: if isMember()
+      && resource.data.targetRole == role()
+      && (!('status' in resource.data) || resource.data.status == 'pending')
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedBy','decidedAt'])
+      && request.resource.data.status in ['accepted','rejected']
+      && request.resource.data.decidedBy == request.auth.uid
+      && request.resource.data.decidedAt == request.time
+      && getAfter(/databases/$(database)/documents/parejas39/$(hid)/eventos42/$(proposalId)).data.actorUid == request.auth.uid
+      && getAfter(/databases/$(database)/documents/parejas39/$(hid)/eventos42/$(proposalId)).data.action == request.resource.data.status;
+    allow delete: if false;
+   }
+   match /eventos42/{eventId} {
+    function h() { return get(/databases/$(database)/documents/parejas39/$(hid)).data; }
+    function member() { return request.auth != null && request.auth.uid in h().memberUids; }
+    function proposal() { return getAfter(/databases/$(database)/documents/parejas39/$(hid)/propuestas41/$(eventId)).data; }
+    allow read: if member();
+    allow create: if member()
+      && request.resource.data.keys().hasOnly(['proposalId','action','actorUid','actorRole','concept','amount','createdAt'])
+      && request.resource.data.proposalId == eventId
+      && request.resource.data.actorUid == request.auth.uid
+      && request.resource.data.actorRole == h().roles[request.auth.uid]
+      && request.resource.data.action in ['accepted','rejected']
+      && request.resource.data.createdAt == request.time
+      && proposal().status == request.resource.data.action
+      && proposal().decidedBy == request.auth.uid
+      && proposal().concept == request.resource.data.concept
+      && proposal().amount == request.resource.data.amount;
+    allow update, delete: if false;
+   }
+
+   // Beta 43: movimientos por documento; propiedad y auditoría atómica.
+   match /movimientos43/{mid} {
+    function h() { return get(/databases/$(database)/documents/parejas39/$(hid)).data; }
+    function member43() { return request.auth != null && request.auth.uid in h().memberUids; }
+    function audit43(v) { return getAfter(/databases/$(database)/documents/parejas39/$(hid)/auditoria43/$(mid + '_' + string(v))).data; }
+    function fields43() { return request.resource.data.keys().hasOnly(['concept','amountCents','date','cat','type','ownerUid','ownerRole','version','createdAt','updatedAt']); }
+    function valid43() { return fields43()
+     && request.resource.data.concept is string && request.resource.data.concept.size() > 0 && request.resource.data.concept.size() <= 200
+     && request.resource.data.amountCents is int && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 100000000
+     && request.resource.data.date is string && request.resource.data.date.size() == 10
+     && request.resource.data.cat is string && request.resource.data.cat.size() <= 80
+     && request.resource.data.type in ['I','C']; }
+    allow read: if member43();
+    allow create: if member43() && valid43()
+     && request.resource.data.ownerUid == request.auth.uid
+     && request.resource.data.ownerRole == h().roles[request.auth.uid]
+     && request.resource.data.version == 1
+     && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+     && audit43(1).actorUid == request.auth.uid
+     && audit43(1).action == 'create';
+    allow update: if member43() && resource.data.ownerUid == request.auth.uid && valid43()
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['concept','amountCents','date','cat','type','version','updatedAt'])
+     && request.resource.data.version == resource.data.version + 1
+     && request.resource.data.updatedAt == request.time
+     && audit43(request.resource.data.version).actorUid == request.auth.uid
+     && audit43(request.resource.data.version).action == 'edit';
+    allow delete: if false;
+   }
+   match /auditoria43/{eid} {
+    function h() { return get(/databases/$(database)/documents/parejas39/$(hid)).data; }
+    function member43() { return request.auth != null && request.auth.uid in h().memberUids; }
+    function mov43(mid) { return getAfter(/databases/$(database)/documents/parejas39/$(hid)/movimientos43/$(mid)).data; }
+    allow read: if member43();
+    allow create: if member43()
+     && request.resource.data.keys().hasOnly(['movementId','version','action','actorUid','concept','amountCents','createdAt'])
+     && request.resource.data.movementId is string
+     && eid == request.resource.data.movementId + '_' + string(request.resource.data.version)
+     && request.resource.data.version is int && request.resource.data.version >= 1
+     && request.resource.data.actorUid == request.auth.uid
+     && request.resource.data.action in ['create','edit']
+     && request.resource.data.createdAt == request.time
+     && mov43(request.resource.data.movementId).ownerUid == request.auth.uid
+     && mov43(request.resource.data.movementId).version == request.resource.data.version
+     && mov43(request.resource.data.movementId).concept == request.resource.data.concept
+     && mov43(request.resource.data.movementId).amountCents == request.resource.data.amountCents
+     && ((request.resource.data.version == 1 && request.resource.data.action == 'create') || (request.resource.data.version > 1 && request.resource.data.action == 'edit'));
+    allow update, delete: if false;
+   }
+   match /impugnaciones43/{did} {
+    function h() { return get(/databases/$(database)/documents/parejas39/$(hid)).data; }
+    function member43() { return request.auth != null && request.auth.uid in h().memberUids; }
+    function mov43(mid) { return get(/databases/$(database)/documents/parejas39/$(hid)/movimientos43/$(mid)).data; }
+    allow read: if member43();
+    allow create: if member43()
+     && request.resource.data.keys().hasOnly(['movementId','fromUid','toUid','reason','createdAt','status','movementVersion'])
+     && request.resource.data.status == 'pending'
+     && request.resource.data.movementVersion == mov43(request.resource.data.movementId).version
+     && request.resource.data.movementId is string
+     && request.resource.data.fromUid == request.auth.uid
+     && request.resource.data.toUid == mov43(request.resource.data.movementId).ownerUid
+     && request.resource.data.toUid != request.auth.uid
+     && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 400
+     && request.resource.data.createdAt == request.time;
+    allow update: if member43()
+     && resource.data.toUid == request.auth.uid
+     && (!('status' in resource.data) || resource.data.status == 'pending')
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolution'])
+     && request.resource.data.status in ['corrected','rejected']
+     && (request.resource.data.status == 'rejected' ||
+         mov43(resource.data.movementId).version > resource.data.movementVersion)
+     && request.resource.data.resolvedAt == request.time
+     && request.resource.data.resolution is string
+     && request.resource.data.resolution.size() > 0
+     && request.resource.data.resolution.size() <= 400;
+    allow delete: if false;
+   }
+   // Beta 53: pagos declarados inmutables; nunca se confunden con movimientos bancarios.
+   match /liquidaciones53/{paymentId} {
+    function h53() { return get(/databases/$(database)/documents/parejas39/$(hid)).data; }
+    function member53() { return request.auth != null && request.auth.uid in h53().memberUids; }
+    allow read: if member53();
+    allow create: if member53()
+     && request.resource.data.keys().hasOnly(['month','date','fromUid','fromRole','toRole','amountCents','createdAt','status'])
+     && request.resource.data.fromUid == request.auth.uid
+     && request.resource.data.fromRole == h53().roles[request.auth.uid]
+     && request.resource.data.fromRole in ['S','J']
+     && request.resource.data.toRole == (request.resource.data.fromRole == 'S' ? 'J' : 'S')
+     && request.resource.data.amountCents is int
+     && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 100000000
+     && request.resource.data.month is string && request.resource.data.month.size() == 7
+     && request.resource.data.date is string && request.resource.data.date.size() == 10
+     && request.resource.data.date.matches(request.resource.data.month + '-[0-9]{2}')
+     && request.resource.data.status == 'declared'
+     && request.resource.data.createdAt == request.time;
+    allow update, delete: if false;
+   }
+   match /datos/{docId} {
+    allow read: if docId == 'principal' && signed()
+      && request.auth.uid in get(/databases/$(database)/documents/parejas39/$(hid)).data.memberUids;
+    // Beta 49: libro heredado congelado; no permite escrituras sin titularidad por registro.
+    allow create, update: if false;
+    allow delete: if false;
+   }
+  }
+ }
+}
