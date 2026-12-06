@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 42 · Avisos y trazabilidad</title>
+<title>ContabPareja Beta 56 · Protección de pagos</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -351,6 +351,23 @@ async function recordSettlement53(){
  if(!confirm('Registrar un pago DECLARADO de '+eur(cents/100)+'? No supone verificación bancaria. Una vez guardado no se puede borrar.'))return;
  const id=crypto.randomUUID();
  try{
+  // Beta 56: vuelve a leer los pagos del servidor antes de registrar.
+  // Evita duplicados accidentales y pagos superiores a la deuda si otro móvil acaba de pagar.
+  const snapshot=await h43().collection('liquidaciones53').where('month','==',ym).get({source:'server'});
+  const serverPayments=snapshot.docs.map(doc=>doc.data());
+  const localPayments=payments53(ym);
+  const knownIds=new Set(snapshot.docs.map(doc=>doc.id));
+  const recentDuplicate=snapshot.docs.some(doc=>{
+   const p=doc.data();
+   const ts=p.createdAt?.toMillis?.()||0;
+   return p.fromUid===authUid&&p.amountCents===cents&&p.date===date&&Date.now()-ts<120000;
+  });
+  if(recentDuplicate)return alert('Ya hay un pago idéntico registrado en los últimos dos minutos. Comprueba el historial antes de repetirlo.');
+  const newPayments=snapshot.docs.filter(doc=>!localPayments.some(p=>p.id===doc.id)).map(doc=>doc.data());
+  const additionalDelta=newPayments.reduce((n,p)=>n+(p.fromRole==='J'?p.amountCents:-p.amountCents),0);
+  const freshDebt=d-additionalDelta;
+  if((d>0&&freshDebt<=0)||(d<0&&freshDebt>=0)||cents>Math.abs(freshDebt))
+   return alert('La deuda ha cambiado en otro dispositivo. Actualiza la página y revisa el saldo antes de pagar.');
   await h43().collection('liquidaciones53').doc(id).set({month:ym,date,fromUid:authUid,fromRole:from,toRole:from==='S'?'J':'S',amountCents:cents,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:'declared'});
   alert('Pago declarado registrado. Pide al otro usuario que confirme el ingreso; no está conciliado con el banco.');
  }catch(e){alert('Firebase rechazó el pago: '+e.message)}
@@ -358,7 +375,7 @@ async function recordSettlement53(){
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
  return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
- <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos.</p>
+ <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 56: se revisan pagos recientes antes de guardar para reducir duplicados accidentales.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
  ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:'<p class="mu">Solo la persona deudora puede declarar un pago.</p>'}
  </details>`;
