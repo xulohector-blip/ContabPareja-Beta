@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 73 · Contabilidad diaria</title>
+<title>ContabPareja Beta 74 · Contabilidad diaria</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -72,7 +72,7 @@ header{position:relative;padding-top:27px}
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 73</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 74</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -85,7 +85,7 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 73</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
+  <h3>ContabPareja · Beta 74</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<div style="display:flex;gap:8px;align-items:center"><input id="pw" type="password" autocomplete="current-password" style="flex:1;min-width:0"><button type="button" class="btn g" id="pw-eye" onclick="togglePassword60()" aria-label="Mostrar contraseña" aria-pressed="false">👁 Ver</button></div></label><p><button class="btn g" type="button" onclick="resetPassword60()">¿Has olvidado tu contraseña?</button></p>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -319,11 +319,11 @@ function login(create){
 
 /* Beta 43: libro protegido independiente; no migra ni duplica los movimientos anteriores. */
 let syncStates62=new Map();
-let protected43=[],protectedEvents43=[],disputes43=[],settlements53=[],receipts72=[],finance73=[],unsubs43=[],syncError44="",syncPending44=false;
-function detachProtected43(){syncStates62.clear();for(const f of unsubs43)try{f()}catch(_){}unsubs43=[];protected43=[];protectedEvents43=[];disputes43=[];settlements53=[];receipts72=[];finance73=[];syncError44="";syncPending44=false;}
+let protected43=[],protectedEvents43=[],disputes43=[],settlements53=[],receipts72=[],finance73=[],plans74=[],unsubs43=[],syncError44="",syncPending44=false;
+function detachProtected43(){syncStates62.clear();for(const f of unsubs43)try{f()}catch(_){}unsubs43=[];protected43=[];protectedEvents43=[];disputes43=[];settlements53=[];receipts72=[];finance73=[];plans74=[];syncError44="";syncPending44=false;}
 function watchProtected43(){detachProtected43();if(!homeId||!authUid)return;
  const h=firebase.firestore().collection('parejas39').doc(homeId);
- const streams=[['movimientos43',v=>protected43=v],['auditoria43',v=>protectedEvents43=v],['impugnaciones43',v=>disputes43=v],['liquidaciones53',v=>settlements53=v],['confirmaciones72',v=>receipts72=v],['finanzas73',v=>finance73=v]];
+ const streams=[['movimientos43',v=>protected43=v],['auditoria43',v=>protectedEvents43=v],['impugnaciones43',v=>disputes43=v],['liquidaciones53',v=>settlements53=v],['confirmaciones72',v=>receipts72=v],['finanzas73',v=>finance73=v],['planes74',v=>plans74=v]];
  for(const [path] of streams)syncStates62.set(path,{pending:true,error:''});
  const refresh=()=>{syncPending44=[...syncStates62.values()].some(x=>x.pending);syncError44=[...syncStates62.values()].map(x=>x.error).filter(Boolean).join('; ');render();};
  syncPending44=true;
@@ -426,7 +426,7 @@ function receiptLabel72(p){return receipt72(p)?'Recepción confirmada':'Pendient
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
  return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
- <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 73: no se admite otro pago del mismo usuario, importe y fecha. Los clientes Beta 73 coordinan los pagos mediante una revisión mensual. No es una comprobación bancaria ni protege frente a clientes antiguos.</p>
+ <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 74: no se admite otro pago del mismo usuario, importe y fecha. Los clientes Beta 74 coordinan los pagos mediante una revisión mensual. No es una comprobación bancaria ni protege frente a clientes antiguos.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div><p class="mu">${receiptLabel72(p)} ${!receipt72(p)&&p.toRole===currentRole41()?`<button class="btn g" onclick="confirmReceipt72('${esc(p.id)}')">Confirmar recepción</button>`:''}</p>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
  ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn g" onclick="document.getElementById('pay53').value=document.getElementById('pay53').max">Importe total pendiente</button> <button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:`<p class="mu">Solo ${esc(NAMES[d>0?'J':'S'])} puede registrar el pago de esta deuda.</p>`}
  </details>`;
@@ -498,8 +498,8 @@ function migrationPlan52(){
 function diagnostic52(){
  const a=integrity52(),f=combinedFinance48(),cent=x=>Math.round(x*100);
  const expected=cent(f.old.x)+cent(f.extra),shown=cent(f.expenses);
- const checks=[['Sesión y hogar',!!homeId&&!!authUid],['Sin error de sincronización',['movimientos43','auditoria43','impugnaciones43','liquidaciones53','confirmaciones72','finanzas73'].every(path=>syncStates62.has(path))&&!syncError44&&!syncPending44],['Importes del Panel coinciden',expected===shown],['IDs auditados únicos',!a.duplicates.length],['Movimientos auditados válidos',!a.invalid.length],['Auditoría de última versión presente',!a.missingAudit.length],['Sin posibles duplicados entre libros',!a.overlaps.length],['Pagadores históricos identificados',!a.unknown.length]];
- return `<div class="card"><h3>Beta 73 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
+ const checks=[['Sesión y hogar',!!homeId&&!!authUid],['Sin error de sincronización',['movimientos43','auditoria43','impugnaciones43','liquidaciones53','confirmaciones72','finanzas73','planes74'].every(path=>syncStates62.has(path))&&!syncError44&&!syncPending44],['Importes del Panel coinciden',expected===shown],['IDs auditados únicos',!a.duplicates.length],['Movimientos auditados válidos',!a.invalid.length],['Auditoría de última versión presente',!a.missingAudit.length],['Sin posibles duplicados entre libros',!a.overlaps.length],['Pagadores históricos identificados',!a.unknown.length]];
+ return `<div class="card"><h3>Beta 74 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
  ${syncError44?`<p class="mu">Error de sincronización: ${esc(syncError44)}</p>`:syncPending44?`<p class="mu">Sincronización pendiente de confirmación del servidor.</p>`:""}<p class="mu">Históricos: ${a.old} · Auditados: ${a.newCount} · Posibles duplicados: ${a.overlaps.length} · Auditorías ausentes: ${a.missingAudit.length}</p>
  <p class="mu">Este diagnóstico comprueba los datos descargados y la interfaz. No certifica las reglas de seguridad del servidor ni realiza una migración.</p>
  <button class="btn g" onclick="migrationPlan52()">Descargar plan de migración</button> <button class="btn" onclick="exportComplete50()">Descargar respaldo conjunto</button> <button class="btn g" onclick="checkBackup71()">Verificar respaldo</button></div>`;
@@ -533,10 +533,10 @@ function exportComplete50(){
  if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
  if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
  const payload={schema:'contabpareja-backup-completo-beta55',exportedAt:new Date().toISOString(),month:ym,homeId,
- legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53),receipts:structuredClone(receipts72),finance:structuredClone(finance73),proposals:structuredClone(suggestions41),decisions:structuredClone(events42)},
+ legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53),receipts:structuredClone(receipts72),finance:structuredClone(finance73),plans:structuredClone(plans74),proposals:structuredClone(suggestions41),decisions:structuredClone(events42)},
  checks:{legacyExpenses:(DB.exp||[]).length,protectedRecords:protected43.length,auditEvents:protectedEvents43.length,disputes:disputes43.length,integrity:integrity52()},
  notice:'Respaldo de los datos cargados en este dispositivo. No restaurar automáticamente. Verificar sincronización y pertenencia al hogar antes de usar.'};
- dl('ContabPareja_Respaldo_Completo_Beta73_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+ dl('ContabPareja_Respaldo_Completo_Beta74_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
 }
 function exportProtected44(){
  if(!homeId||!authUid)return alert('Conecta tu hogar');
@@ -776,7 +776,7 @@ function dashboard58(s,f,t){
  const budget=Number(DB.bud?.[ym]||0);
  const pct=budget>0?Math.min(100,Math.round(total/budget*100)):0;
  return `<section class="dashboard-hero"><small>DISPONIBLE · ${esc(ym)}</small><strong>${eur(f.balance)}</strong><div class="hero-sub">Ingresos ${eur(s.inc)} · Gastos ${eur(total+s.f)} · Ahorro ${eur(s.sv)}</div></section>
- <div class="dashboard-actions"><button onclick="newProtected43()"><span>➕</span>Nuevo gasto</button><button onclick="tab='movs';render()"><span>🧾</span>Movimientos</button><button onclick="openAI()"><span>✨</span>Importar / IA</button></div><div class="dashboard-actions"><button onclick="tab='fix';render()"><span>📅</span>Gastos fijos</button><button onclick="tab='bank';render()"><span>💳</span>Cuentas</button><button onclick="tab='sav';render()"><span>🐷</span>Ahorro</button></div>
+ <div class="dashboard-actions"><button onclick="newProtected43()"><span>➕</span>Nuevo gasto</button><button onclick="addFinance73('income')"><span>💶</span>Ingreso</button><button onclick="tab='movs';render()"><span>🧾</span>Movimientos</button><button onclick="openAI()"><span>✨</span>Importar / IA</button></div><div class="dashboard-actions"><button onclick="tab='fix';render()"><span>📅</span>Gastos fijos</button><button onclick="tab='bank';render()"><span>💳</span>Cuentas</button><button onclick="tab='sav';render()"><span>🐷</span>Ahorro</button></div>
  <div class="dashboard-section"><b>Resumen del mes</b><small>${view==='C'?'Hogar completo':esc(NAMES[view])}</small></div>
  <div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',total],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
  <div class="card"><div class="dashboard-section" style="margin:0 0 8px"><b>En qué se va el dinero</b><button class="btn g" style="padding:5px 9px;font-size:12px" onclick="tab='ana';render()">Ver análisis</button></div>
@@ -888,17 +888,24 @@ function incForm(x){
 }
 
 /* --- Ingresos y gastos fijos --- */
-function addFinance73(kind){
+function addFinance73(kind,existing=null,plan=null){
  if(!currentRole41()||syncPending44||syncError44)return alert('Espera a la sincronización.');
- form(kind==='income'?'Nuevo ingreso cobrado':'Nuevo gasto fijo pagado',[['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha real','date'],['cat','Categoría','sel',ALLC.map(c=>[c,c])]],{concept:'',amount:'',date:today().startsWith(ym)?today():ym+'-01',cat:'Otros'},async o=>{
+ form(kind==='income'?'Nuevo ingreso cobrado':'Nuevo gasto fijo pagado',[['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha real','date'],['cat','Categoría','sel',ALLC.map(c=>[c,c])]],{concept:existing?.concept||plan?.concept||'',amount:(existing?.amountCents||plan?.amountCents||0)/100||'',date:existing?.date||(today().startsWith(ym)?today():ym+'-01'),cat:existing?.cat||plan?.cat||'Otros'},async o=>{
  const amountCents=cents43(o.amount),concept=o.concept.trim();
  if(!concept||concept.length>200||!Number.isSafeInteger(amountCents)||amountCents<1||amountCents>100000000||!validDebtDate(o.date)||!ALLC.includes(o.cat))return alert('Revisa los datos.'),false;
- if(!confirm('Registrar definitivamente '+concept+' por '+eur(amountCents/100)+'? Solo individual; no se puede editar ni borrar en esta versión.'))return false;
- await h43().collection('finanzas73').doc(crypto.randomUUID()).set({kind,concept,amountCents,date:o.date,cat:o.cat,ownerUid:authUid,ownerRole:currentRole41(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ if(finance73.some(x=>x.id!==existing?.id&&x.ownerUid===authUid&&x.kind===kind&&x.date===o.date&&x.amountCents===amountCents&&x.concept.trim().toLowerCase()===concept.toLowerCase()))return alert('Posible duplicado: revisa los registros existentes.'),false;
+ if(plan&&o.date.slice(0,7)!==ym)return alert('Fecha fuera del mes seleccionado.'),false;
+ const col=h43().collection('finanzas73'), now=firebase.firestore.FieldValue.serverTimestamp();
+ const id=existing?.id||(plan?'plan_'+plan.id+'_'+ym:crypto.randomUUID());
+ await firebase.firestore().runTransaction(async tx=>{const ref=col.doc(id),snap=await tx.get(ref);if(existing){if(!snap.exists||snap.data().ownerUid!==authUid||(snap.data().revision||0)!==(existing.revision||0))throw Error('Registro cambiado: vuelve a abrirlo.');const old=snap.data();tx.update(ref,{concept,amountCents,date:o.date,cat:o.cat,revision:(old.revision||0)+1,updatedAt:now,history:[...(old.history||[]),{concept:old.concept,amountCents:old.amountCents,date:old.date,cat:old.cat}]});}else{if(snap.exists)throw Error('Este pago ya está registrado.');tx.set(ref,{kind,concept,amountCents,date:o.date,cat:o.cat,ownerUid:authUid,ownerRole:currentRole41(),createdAt:now});}});
+
  });
 }
+function plan74(){if(!currentRole41()||syncPending44||syncError44)return alert('Espera a la sincronización.');form('Nuevo gasto mensual previsto',[['concept','Concepto','text'],['amount','Importe previsto','number'],['cat','Categoría','sel',ALLC.map(c=>[c,c])]],{concept:'',amount:'',cat:'Otros'},async o=>{const concept=o.concept.trim(),amountCents=cents43(o.amount);if(!concept||concept.length>200||!Number.isSafeInteger(amountCents)||amountCents<1||amountCents>100000000)return false;await h43().collection('planes74').doc(crypto.randomUUID()).set({concept,amountCents,cat:o.cat,ownerUid:authUid,ownerRole:currentRole41(),startMonth:ym,createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}
+function history74(id){const x=finance73.find(x=>x.id===id);if(x)alert([...(x.history||[]),x].map((v,i)=>'Versión '+(i+1)+': '+v.concept+' · '+eur(v.amountCents/100)+' · '+v.date+' · '+v.cat).join('\n'));}
+function plansUI74(){return `<div class="card"><h3>Previsiones mensuales</h3><p class="mu">No afectan al saldo hasta registrar el pago.</p><button class="btn" onclick="plan74()">+ Previsión mensual</button>${plans74.filter(p=>p.startMonth<=ym&&(view==='C'||p.ownerRole===view)).map(p=>`<div class="row"><span>${esc(p.concept)} · ${eur(p.amountCents/100)}</span>${finance73.some(x=>x.id==='plan_'+p.id+'_'+ym)?'Pagado':p.ownerUid===authUid?`<button class="btn g" onclick="addFinance73('fixed',null,plans74.find(p=>p.id==='${p.id}'))">Registrar pago</button>`:'Pendiente'}</div>`).join('')}</div>`;}
 function pFix(){
- if(homeId)return `<div class="card"><h3>Ingresos y gastos fijos protegidos</h3><p class="mu">Registros individuales efectivamente cobrados o pagados. No son plantillas recurrentes. No se pueden editar ni borrar todavía.</p><button class="btn" onclick="addFinance73('income')">+ Ingreso</button> <button class="btn g" onclick="addFinance73('fixed')">+ Gasto fijo pagado</button>${finance73.filter(x=>x.date.startsWith(ym)&&(view==='C'||x.ownerRole===view)).map(x=>`<div class="row"><span>${esc(x.concept)}<br><small>${x.kind==='income'?'Ingreso':'Fijo pagado'} · ${esc(x.date)} · ${esc(NAMES[x.ownerRole])}</small></span><b>${eur(x.amountCents/100)}</b></div>`).join('')}<p class="mu">Históricos congelados: ingresos ${eur(DB.inc.filter(x=>x.rec?ym>=x.ym:x.ym===ym).reduce((n,x)=>n+(view==='C'||x.who===view?x.amount:x.who==='C'?x.amount/2:0),0))}. Los históricos siguen incluidos en el panel.</p></div>`;
+ if(homeId)return `<div class="card"><h3>Ingresos y gastos fijos protegidos</h3><p class="mu">Registros individuales efectivamente cobrados o pagados. Los titulares pueden corregir sus registros. No se pueden borrar.</p><button class="btn" onclick="addFinance73('income')">+ Ingreso</button> <button class="btn g" onclick="addFinance73('fixed')">+ Gasto fijo pagado</button>${finance73.filter(x=>x.date.startsWith(ym)&&(view==='C'||x.ownerRole===view)).map(x=>`<div class="row"><span>${esc(x.concept)}<br><small>${x.kind==='income'?'Ingreso':'Fijo pagado'} · ${esc(x.date)} · ${esc(NAMES[x.ownerRole])}</small></span><div><b>${eur(x.amountCents/100)}</b><button class="btn g" onclick="history74('${x.id}')">Historial</button>${x.ownerUid===authUid?`<button class="btn g" onclick="addFinance73('${x.kind}',finance73.find(x=>x.id==='${x.id}'))">Editar</button>`:''}</div></div>`).join('')}<p class="mu">Históricos congelados: ingresos ${eur(DB.inc.filter(x=>x.rec?ym>=x.ym:x.ym===ym).reduce((n,x)=>n+(view==='C'||x.who===view?x.amount:x.who==='C'?x.amount/2:0),0))}. Los históricos siguen incluidos en el panel.</p></div>${plansUI74()}`;
 
   const I=incs(ym).filter(x=>view==='C'||x.who===view||x.who==='C');
   const F=items(ym).filter(i=>i.k==='f'&&eV(i,view)>0);
