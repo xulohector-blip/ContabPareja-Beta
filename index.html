@@ -337,7 +337,7 @@ async function resolveDispute47(id,status){
 function disputeInbox47(){const pending=pendingDisputes47();if(!pending.length)return '';
  return `<div class="card" style="border:2px solid #d59d39"><h3>⚠️ ${pending.length} impugnación(es) por resolver</h3>${pending.map(x=>`<div class="row"><div><b>${esc(protected43.find(y=>y.id===x.movementId)?.concept||'Movimiento')}</b><br><small>${esc(x.reason)}</small><p><button class="btn g" onclick="resolveDispute47('${x.id}','corrected')">Corregida</button> <button class="btn g" onclick="resolveDispute47('${x.id}','rejected')">Rechazar</button></p></div></div>`).join('')}<small>Para marcar «Corregida», edita primero el gasto. La impugnación original no se borra.</small></div>`;
 }
-/* Beta 54: liquidaciones inmutables, fuera del documento heredado congelado. */
+/* Beta 55: liquidaciones inmutables, fuera del documento heredado congelado. */
 function payments53(month){return settlements53.filter(x=>x.month===month)}
 function paymentDelta53(month){return payments53(month).reduce((n,p)=>n+(p.fromRole==='J'?p.amountCents:-p.amountCents),0)}
 async function recordSettlement53(){
@@ -357,13 +357,13 @@ async function recordSettlement53(){
 }
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
- return `<details class="card"><summary>Liquidaciones auditadas Beta 54 (${payments53(ym).length})</summary>
+ return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
  <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
  ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:'<p class="mu">Solo la persona deudora puede declarar un pago.</p>'}
  </details>`;
 }
-/* Beta 54: migración transaccional sin borrar originales.
+/* Beta 55: migración transaccional sin borrar originales.
    El identificador determinista vincula la copia auditada con su original.
    Cada persona solo puede migrar gastos cuyo pagador sea su propio rol.
    El pagador se confirma como titular de la nueva copia, no se presume autor histórico. */
@@ -393,13 +393,14 @@ function migrationPanel54(){
  if(!homeId)return '';
  const old=(DB.exp||[]).filter(x=>x.date?.startsWith(ym));
  const pending=old.filter(x=>!migrated54(x));
- return `<div class="card"><h3>Beta 54 · Migración controlada</h3>
+ if(!pending.length)return '';
+ return `<div class="card"><h3>Beta 55 · Migración controlada</h3>
  <p>Originales: <b>${old.length}</b> · Migrados: <b>${old.length-pending.length}</b> · Pendientes: <b>${pending.length}</b></p>
  <p class="mu">Los originales permanecen archivados. Cada pagador confirma que será el titular de la copia nueva. No migres movimientos de tu pareja ni registros con reparto especial.</p>
  ${pending.map(x=>`<div class="row"><span>${esc(x.concept)} · ${eur(x.amount)} · paga ${esc(NAMES[x.payer]||x.payer)}</span>${eligible54(x)?`<button class="btn g" onclick="migrateOne54('${String(x.id).replace(/[^a-zA-Z0-9_-]/g,'')}')">Migrar</button>`:'<small>Debe migrarlo su pagador o revisarse</small>'}</div>`).join('')||'<p class="mu">No quedan movimientos pendientes en este mes.</p>'}
  <p class="mu">Antes de migrar, confirma que tienes guardado el respaldo conjunto. No hay eliminación automática de originales.</p></div>`;
 }
-/* Beta 54: diagnóstico de integridad, reconciliación y plan de migración SIN escrituras. */
+/* Beta 55: diagnóstico de integridad, reconciliación y plan de migración SIN escrituras. */
 function integrity52(){
  const ids=new Set(),duplicates=[],invalid=[],missingAudit=[];
  const old=(DB.exp||[]).filter(x=>!migrated54(x));
@@ -430,7 +431,7 @@ function diagnostic52(){
  const a=integrity52(),f=combinedFinance48(),cent=x=>Math.round(x*100);
  const expected=cent(f.old.x)+cent(f.extra),shown=cent(f.expenses);
  const checks=[['Sesión y hogar',!!homeId&&!!authUid],['Sin error de sincronización',!syncError44&&!syncPending44],['Importes del Panel coinciden',expected===shown],['IDs auditados únicos',!a.duplicates.length],['Movimientos auditados válidos',!a.invalid.length],['Auditoría de última versión presente',!a.missingAudit.length],['Sin posibles duplicados entre libros',!a.overlaps.length],['Pagadores históricos identificados',!a.unknown.length]];
- return `<div class="card"><h3>Beta 54 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
+ return `<div class="card"><h3>Beta 55 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
  <p class="mu">Históricos: ${a.old} · Auditados: ${a.newCount} · Posibles duplicados: ${a.overlaps.length} · Auditorías ausentes: ${a.missingAudit.length}</p>
  <p class="mu">Este diagnóstico comprueba los datos descargados y la interfaz. No certifica las reglas de seguridad del servidor ni realiza una migración.</p>
  <button class="btn g" onclick="migrationPlan52()">Descargar plan de migración</button> <button class="btn" onclick="exportComplete50()">Descargar respaldo conjunto</button></div>`;
@@ -439,18 +440,19 @@ function migrationPreview47(){const legacy=DB.exp||[],old=legacy.filter(x=>x.dat
  const normalized=x=>searchNorm20(x.concept)+'|'+x.date+'|'+Math.round(Number(x.amount)*100);
  const verified=new Set(protected43.map(x=>normalized({concept:x.concept,date:x.date,amount:x.amountCents/100})));
  const dup=old.filter(x=>verified.has(normalized(x)));
- return `<div class="card"><h3>🧳 Preparación de migración · Beta 54</h3><p>Movimientos históricos del mes: <b>${old.length}</b> · Posibles duplicados exactos: <b>${dup.length}</b></p><p class="mu">Esta revisión no modifica ni elimina datos. La migración automática queda bloqueada hasta confirmar propietario, importes y respaldo.</p><button class="btn g" onclick="exportProtected44()">Respaldar libro auditado</button> <button class="btn g" onclick="exportLegacy47()">Respaldar libro histórico</button> <button class="btn" onclick="exportComplete50()">Descargar copia conjunta Beta 54</button></div>`;
+ if(!old.length)return '';
+ return `<div class="card"><h3>🧳 Preparación de migración · Beta 55</h3><p>Movimientos históricos del mes: <b>${old.length}</b> · Posibles duplicados exactos: <b>${dup.length}</b></p><p class="mu">Esta revisión no modifica ni elimina datos. La migración automática queda bloqueada hasta confirmar propietario, importes y respaldo.</p><button class="btn g" onclick="exportProtected44()">Respaldar libro auditado</button> <button class="btn g" onclick="exportLegacy47()">Respaldar libro histórico</button> <button class="btn" onclick="exportComplete50()">Descargar copia conjunta Beta 55</button></div>`;
 }
 function exportLegacy47(){if(!homeId)return alert('Conecta tu hogar');dl('ContabPareja_Historico_Beta47_'+ym+'.json',JSON.stringify({schema:'contabpareja-historico-backup',exportedAt:new Date().toISOString(),month:ym,data:DB},null,2),'application/json');}
-/* Beta 54: respaldo integral sin modificar los datos almacenados. */
+/* Beta 55: respaldo integral sin modificar los datos almacenados. */
 function exportComplete50(){
  if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
  if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
- const payload={schema:'contabpareja-backup-completo-beta54',exportedAt:new Date().toISOString(),month:ym,homeId,
+ const payload={schema:'contabpareja-backup-completo-beta55',exportedAt:new Date().toISOString(),month:ym,homeId,
  legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53)},
  checks:{legacyExpenses:(DB.exp||[]).length,protectedRecords:protected43.length,auditEvents:protectedEvents43.length,disputes:disputes43.length,integrity:integrity52()},
  notice:'Respaldo de los datos cargados en este dispositivo. No restaurar automáticamente. Verificar sincronización y pertenencia al hogar antes de usar.'};
- dl('ContabPareja_Respaldo_Completo_Beta54_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+ dl('ContabPareja_Respaldo_Completo_Beta55_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
 }
 function exportProtected44(){
  if(!homeId||!authUid)return alert('Conecta tu hogar');
@@ -605,7 +607,7 @@ function consolidatedPanel46(legacySum){
  const verified=t.viewTotal/100,combined=legacy+verified;
  const open=pendingDisputes47();
  return `<div class="card" style="border:1px solid #22c7b5">
- <h3>📊 Beta 54 · Resumen consolidado de gastos variables</h3>
+ <h3>📊 Resumen de gastos variables</h3>
  <div class="row"><span>Históricos (sin migrar)</span><b>${eur(legacy)}</b></div>
  <div class="row"><span>Nuevos con auditoría</span><b>${eur(verified)}</b></div>
  <div class="row"><span><b>Total orientativo de esta vista</b></span><b>${eur(combined)}</b></div>
@@ -639,7 +641,7 @@ function combinedFinanceCard48(){
  const desc=f.debt>0.005?`${NAMES.J} debe ${eur(f.debt)} a ${NAMES.S}`:
   f.debt<-.005?`${NAMES.S} debe ${eur(-f.debt)} a ${NAMES.J}`:'Sin deuda pendiente calculada';
  return `<div class="card" style="border:1px solid #22c7b5">
- <h3>Beta 54 · Balance consolidado (vista previa)</h3>
+ <h3>Balance consolidado</h3>
  <div class="row"><span>Gastos variables antiguos</span><b>${eur(f.old.x)}</b></div>
  <div class="row"><span>Gastos auditados nuevos</span><b>${eur(f.extra)}</b></div>
  <div class="row"><span>Total de gastos variables</span><b>${eur(f.expenses)}</b></div>
@@ -661,9 +663,9 @@ function pHome(){
   <p class="mu">${NAMES.S} ha pagado ${eur(st.ps + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='S').reduce((n,x)=>n+x.amountCents,0)/100)} · ${NAMES.J} ${eur(st.pj + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='J').reduce((n,x)=>n+x.amountCents,0)/100)}</p>
   <p style="font-size:17px;font-weight:700;${done?'text-decoration:line-through;opacity:.6':''}">${who}</p>
   <p class="mu">Deuda generada (antes de pagos): ${eur(Math.abs(st.gross + (f.debt-st.d)))} · Liquidaciones registradas: ${eur(Math.abs(st.paid))}. El registro de liquidación no modifica ingresos ni gastos.</p>
-  <p class="mu">Beta 54: liquidación calculada con ambos libros. Los gastos auditados compartidos se reparten al 50 %. Los pagos se siguen registrando en el libro histórico; verifica su conciliación antes de registrarlos.</p>
+  <p class="mu">Liquidación calculada con gastos históricos pendientes y auditados. Los gastos auditados compartidos se reparten al 50 %. Los pagos se siguen registrando en el libro histórico; verifica su conciliación antes de registrarlos.</p>
   ${false?`<details><summary>Registrar pago parcial o total</summary><label>Quién paga<select id="debtFrom"><option value="${d>0?'J':'S'}">${NAMES[d>0?'J':'S']}</option></select></label><label>Importe (€)<input id="debtAmount" type="number" step="0.01" min="0.01" max="${ab.toFixed(2)}" placeholder="${ab.toFixed(2)}"></label><label>Fecha<input id="debtDate" type="date" value="${today()}"></label><p class="mu">Registra la liquidación de deuda. No se creará un movimiento bancario; coteja después el Bizum con el extracto.</p><button class="btn" onclick="recordDebtPayment()">Registrar liquidación</button></details>`:''}
-  ${Math.abs(d-st.d)>=.005?'<p class="mu">Los pagos nuevos se registran en «Liquidaciones auditadas Beta 54».</p>':''}
+  ${Math.abs(d-st.d)>=.005?'<p class="mu">Los pagos declarados se registran en «Liquidaciones auditadas».</p>':''}
   ${st.payments.length?`<details><summary>Liquidaciones registradas (${st.payments.length})</summary>${st.payments.map(p=>`<div class="row"><span>${esc(p.date)} · ${NAMES[p.from]} → ${NAMES[p.to]} · ${eur(p.amount)}<small>${p.bizumKey?'Bizum conciliado · sin doble contabilización':'Sin conciliar con extracto'}</small></span><button class="btn g" onclick="deleteDebtPayment('${p.id}')">Eliminar</button></div>`).join('')}</details>`:''}
   ${settlementBox53()}
   ${done?'<p class="mu">⚠ Hay una marca de deuda saldada de una versión anterior. Comprueba su efecto antes de registrar nuevos pagos.</p>':''}</div>`;
@@ -673,12 +675,12 @@ function pHome(){
 const searchNorm20=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function pMovs(){
   const o=(a,k)=>`<option value="">${k}</option>`+a.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${[q.cat,q.p,q.ty].includes(v)?'selected':''}>${esc(l)}</option>`;}).join('');
-  return `${homeId?'<div class="card"><b>Movimientos con permisos por usuario · Beta 54</b><p class="mu">Los nuevos gastos se registran con identidad y auditoría. Los antiguos están bloqueados contra cambios hasta migrarlos con titularidad verificada.</p><button class="btn" onclick="newProtected43()">+ Añadir gasto</button> <button class="btn g" onclick="exportComplete50()">Exportar copia completa</button></div>':''}<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
+  return `${homeId?'<div class="card"><b>Movimientos y auditoría</b><p class="mu">Los nuevos gastos se registran con identidad y auditoría. Los gastos migrados mantienen trazabilidad con su registro original. La edición de los movimientos protegidos depende de los permisos de Firebase.</p><button class="btn" onclick="newProtected43()">+ Añadir gasto</button> <button class="btn g" onclick="exportComplete50()">Exportar copia completa</button></div>':''}<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
   <input type="search" placeholder="Buscar (ej. Carrefour)" value="${esc(q.t)}" id="movementSearch20">
   <div class="f2" style="margin:8px 0"><select onchange="q.cat=this.value;renderMovementList20()">${o(ALLC,'Categoría')}</select>
   <select onchange="q.p=this.value;renderMovementList20()">${o(PS,'Pagador')}</select>
   <select onchange="q.ty=this.value;renderMovementList20()">${o(TY,'Tipo')}</select></div>
-  ${homeId?disputeInbox47()+migrationPanel54()+migrationPreview47()+diagnostic52(): '<button class="btn g" onclick="bulkCat()">Reclasificar gastos filtrados</button>'}<div class="card" id="lst"></div>`;
+  ${homeId?disputeInbox47()+migrationPanel54()+migrationPreview47()+`<details class="card"><summary>Herramientas técnicas y diagnóstico</summary>${diagnostic52()}</details>`: '<button class="btn g" onclick="bulkCat()">Reclasificar gastos filtrados</button>'}<div class="card" id="lst"></div>`;
 }
 function protectedMovementRows45(){
  const text=searchNorm20(q.t),rows=protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.type==='C'||x.ownerRole===view)&&(!text||searchNorm20(x.concept+' '+x.cat).includes(text))&&(!q.cat||x.cat===q.cat)&&(!q.p||x.ownerRole===q.p)&&(!q.ty||x.type===q.ty));
