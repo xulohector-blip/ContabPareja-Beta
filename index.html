@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 62 · Contabilidad diaria</title>
+<title>ContabPareja Beta 70 · Contabilidad diaria</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -72,7 +72,7 @@ header{position:relative;padding-top:27px}
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 62</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 70</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -85,7 +85,7 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 62</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
+  <h3>ContabPareja · Beta 70</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<div style="display:flex;gap:8px;align-items:center"><input id="pw" type="password" autocomplete="current-password" style="flex:1;min-width:0"><button type="button" class="btn g" id="pw-eye" onclick="togglePassword60()" aria-label="Mostrar contraseña" aria-pressed="false">👁 Ver</button></div></label><p><button class="btn g" type="button" onclick="resetPassword60()">¿Has olvidado tu contraseña?</button></p>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -251,7 +251,7 @@ async function createSuggestion41(kind,targetId,seed){
  form(kind==='new'?'Sugerir gasto a '+NAMES[dest]:'Sugerir corrección a '+NAMES[dest],
  [['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['reason','Motivo de la sugerencia','text']],
  {concept:seed?.concept||'',amount:seed?.amount||0,date:seed?.date||today(),cat:seed?.cat||'Otros',reason:''},async o=>{
-  if(!o.concept.trim()||!(o.amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(o.date)||!o.reason.trim())return alert('Completa concepto, importe, fecha y motivo'),false;
+  if(!o.concept.trim()||!(o.amount>0)||!validDebtDate(o.date)||!o.reason.trim())return alert('Completa concepto, importe, fecha y motivo'),false;
   try{await suggestionsRef41().add({kind,targetId:targetId||'',targetRole:dest,fromRole:currentRole41(),fromUid:authUid,status:'pending',concept:o.concept.slice(0,200),amount:o.amount,date:o.date,cat:o.cat,reason:o.reason.slice(0,400),createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert('Sugerencia enviada. No cambia saldos hasta su aceptación.');}
   catch(e){alert('No se pudo enviar: '+e.message);}
  });
@@ -273,7 +273,7 @@ async function decideSuggestion41(id,accept){
    const existing=await tx.get(mov);if(existing.exists)throw Error('La propuesta ya tiene un movimiento asociado');
    const now=firebase.firestore.FieldValue.serverTimestamp();
    tx.set(mov,{concept,amountCents,date:prop.date,cat:prop.cat,type:'I',ownerUid:authUid,ownerRole:currentRole41(),version:1,createdAt:now,updatedAt:now});
-   tx.set(audit,{movementId:mid,version:1,action:'create',actorUid:authUid,concept,amountCents,createdAt:now});
+   tx.set(audit,{movementId:mid,version:1,action:'create',actorUid:authUid,concept,amountCents,date:prop.date,cat:prop.cat,type:'I',createdAt:now});
   }
   tx.update(doc,{status:accept?'accepted':'rejected',decidedBy:authUid,decidedAt:firebase.firestore.FieldValue.serverTimestamp()});
   const evt=firebase.firestore().collection('parejas39').doc(homeId).collection('eventos42').doc(id);
@@ -304,9 +304,11 @@ async function resetPassword60(){
 function history60(id){
  const x=protected43.find(v=>v.id===id);if(!x)return alert('Movimiento no disponible');
  const events=protectedEvents43.filter(a=>a.movementId===id).sort((a,b)=>a.version-b.version);
- if(!events.length)return alert('No hay eventos de auditoría descargados para este movimiento.');
- const lines=events.map((a,i)=>{const prev=events[i-1];const when=a.createdAt?.toDate?.()?.toLocaleString('es-ES')||'Fecha pendiente';const role=homeMeta?.roles?.[a.actorUid];return `Versión ${a.version} · ${a.action==='create'?'Creación':'Modificación'}\n${when} · ${role?NAMES[role]:'Usuario registrado'}\nImporte: ${prev?eur(prev.amountCents/100)+' → ':''}${eur(a.amountCents/100)}\nConcepto: ${prev?prev.concept+' → ':''}${a.concept}`;});
- alert('HISTORIAL · '+x.concept+'\n\n'+lines.join('\n\n'));
+ const d=document.createElement('div');d.className='md';
+ const fields=[['concept','Concepto'],['amountCents','Importe'],['date','Fecha'],['cat','Categoría'],['type','Tipo']];
+ const fmt=(k,v)=>v==null?'No registrado':k==='amountCents'?eur(v/100):k==='type'?(v==='C'?'Compartido':'Individual'):String(v);
+ d.innerHTML=`<div class="sheet" role="dialog" aria-label="Historial"><h3>Historial · ${esc(x.concept)}</h3><p class="mu">Los campos antiguos no registrados no se reconstruyen.</p>${events.map((a,i)=>`<div class="card"><b>Versión ${esc(a.version)} · ${a.action==='create'?'Creación':'Modificación'}</b><p class="mu">${esc(a.createdAt?.toDate?.()?.toLocaleString('es-ES')||'Fecha pendiente')} · ${esc(NAMES[homeMeta?.roles?.[a.actorUid]]||'Usuario registrado')}</p>${fields.map(([k,label])=>`<div class="row"><span>${label}</span><span>${i?esc(fmt(k,events[i-1][k]))+' → ':''}${esc(fmt(k,a[k]))}</span></div>`).join('')}</div>`).join('')||'<p>Sin auditoría descargada.</p>'}<button class="btn g" data-close>Cerrar</button></div>`;
+ document.body.appendChild(d);d.querySelector('[data-close]').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};
 }
 function login(create){
   const a=firebase.auth(),e=$('#em').value,p=$('#pw').value;
@@ -333,28 +335,28 @@ function cents43(x){return Math.round(Number(x)*100)}
 function isMine43(x){return x.ownerUid===authUid}
 async function newProtected43(){
  if(!currentRole41())return alert('Inicia sesión con tu propia cuenta');
- form('Nuevo movimiento protegido', [['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['type','Tipo','sel',TY]],{concept:'',amount:0,date:today(),cat:'Otros',type:'I'},async o=>{
-  if(!o.concept.trim()||!(cents43(o.amount)>0)||cents43(o.amount)>100000000||!/^\d{4}-\d{2}-\d{2}$/.test(o.date))return alert('Revisa concepto, importe y fecha'),false;
+ form('Nuevo movimiento protegido', [['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['type','Tipo','sel',TY]],{concept:'',amount:0,date:today().startsWith(ym)?today():ym+'-01',cat:'Otros',type:'I'},async o=>{
+  if(!o.concept.trim()||!(cents43(o.amount)>0)||cents43(o.amount)>100000000||!validDebtDate(o.date))return alert('Revisa concepto, importe y fecha'),false;
   const id=crypto.randomUUID(),doc=h43().collection('movimientos43').doc(id),audit=h43().collection('auditoria43').doc(id+'_1');
   const batch=firebase.firestore().batch(),now=firebase.firestore.FieldValue.serverTimestamp();
   batch.set(doc,{concept:o.concept.trim().slice(0,200),amountCents:cents43(o.amount),date:o.date,cat:o.cat,type:o.type,ownerUid:authUid,ownerRole:currentRole41(),version:1,createdAt:now,updatedAt:now});
-  batch.set(audit,{movementId:id,version:1,action:'create',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents:cents43(o.amount),createdAt:now});
-  try{await batch.commit();syncError44='';alert('Movimiento protegido registrado y auditado.')}catch(e){syncError44='Guardado rechazado: '+e.message;render();alert('No se guardó en Firebase: '+e.message)}
+  batch.set(audit,{movementId:id,version:1,action:'create',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents:cents43(o.amount),date:o.date,cat:o.cat,type:o.type,createdAt:now});
+  try{await batch.commit();syncError44='';alert('Movimiento protegido registrado y auditado.')}catch(e){syncError44='Guardado rechazado: '+e.message;render();alert('No se guardó en Firebase: '+e.message);return false;}
  });
 }
 async function editProtected43(id){const x=protected43.find(v=>v.id===id);if(!x)return;
  if(!isMine43(x))return suggestProtected43(x);
  form('Editar movimiento protegido',[['concept','Concepto','text'],['amount','Importe (€)','number'],['date','Fecha','date'],['cat','Categoría','sel',CATS.map(c=>[c,c])],['type','Tipo','sel',TY]],{...x,amount:x.amountCents/100},async o=>{
-  const amountCents=cents43(o.amount);if(!o.concept.trim()||!(amountCents>0)||amountCents>100000000||!/^\d{4}-\d{2}-\d{2}$/.test(o.date))return alert('Revisa los datos'),false;
+  const amountCents=cents43(o.amount);if(!o.concept.trim()||!(amountCents>0)||amountCents>100000000||!validDebtDate(o.date))return alert('Revisa los datos'),false;
   const doc=h43().collection('movimientos43').doc(id);try{
    await firebase.firestore().runTransaction(async tx=>{
     const s=await tx.get(doc);if(!s.exists||s.data().ownerUid!==authUid)throw Error('Sin permiso');
-    const old=s.data(),version=old.version+1,audit=h43().collection('auditoria43').doc(id+'_'+version);
+    const old=s.data();if(old.version!==x.version)throw Error('El movimiento cambió en otro dispositivo. Vuelve a abrirlo.');const version=old.version+1,audit=h43().collection('auditoria43').doc(id+'_'+version);
     const now=firebase.firestore.FieldValue.serverTimestamp();
     tx.update(doc,{concept:o.concept.trim().slice(0,200),amountCents,date:o.date,cat:o.cat,type:o.type,version,updatedAt:now});
-    tx.set(audit,{movementId:id,version,action:'edit',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents,createdAt:now});
+    tx.set(audit,{movementId:id,version,action:'edit',actorUid:authUid,concept:o.concept.trim().slice(0,200),amountCents,date:o.date,cat:o.cat,type:o.type,createdAt:now});
    });alert('Cambio guardado con historial');
-  }catch(e){alert('No se pudo modificar: '+e.message)}
+  }catch(e){alert('No se pudo modificar: '+e.message);return false;}
  });
 }
 async function suggestProtected43(x){
@@ -396,12 +398,17 @@ async function recordSettlement53(){
  const id='pay62_'+actor+'_'+date+'_'+cents;
  paymentBusy61=true;
  try{
+  const guard=house.collection('controlPagos70').doc(month);
+  const initialGuard=await guard.get({source:'server'});
+  const revision=initialGuard.exists?initialGuard.data().revision:0;
   const snapshot=await house.collection('liquidaciones53').where('month','==',month).get({source:'server'});
   if(snapshot.docs.some(doc=>{const p=doc.data();return p.fromUid===actor&&p.amountCents===cents&&p.date===date;}))return alert('Ya existe un pago del mismo importe y fecha. No se admite otro idéntico ese día.');
   if(snapshot.docs.length!==localIds.size||snapshot.docs.some(doc=>!localIds.has(doc.id))||ym!==month||authUid!==actor||homeId!==house.id||syncPending44||syncError44||Math.round(combinedFinance48().debt*100)!==d)return alert('Los datos han cambiado. Revisa el saldo antes de pagar.');
   const doc=house.collection('liquidaciones53').doc(id);
   await firebase.firestore().runTransaction(async tx=>{
    const existing=await tx.get(doc);if(existing.exists)throw Error('Pago idéntico ya registrado');
+   const lock=await tx.get(guard);if((lock.exists?lock.data().revision:0)!==revision)throw Error('Otro dispositivo registró un pago. Revisa el saldo.');
+   tx.set(guard,{revision:revision+1,paymentId:id,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    tx.set(doc,{month,date,fromUid:actor,fromRole:from,toRole:from==='S'?'J':'S',amountCents:cents,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:'declared'});
   });
   alert('Pago declarado registrado. Pide al otro usuario que confirme el ingreso; no está conciliado con el banco.');
@@ -410,7 +417,7 @@ async function recordSettlement53(){
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
  return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
- <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 62: no se admite otro pago del mismo usuario, importe y fecha. Los pagos de distinto importe simultáneos todavía requieren control adicional.</p>
+ <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 70: no se admite otro pago del mismo usuario, importe y fecha. Los clientes Beta 70 coordinan los pagos mediante una revisión mensual. No es una comprobación bancaria ni protege frente a clientes antiguos.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
  ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:`<p class="mu">Solo ${esc(NAMES[d>0?'J':'S'])} puede registrar el pago de esta deuda.</p>`}
  </details>`;
@@ -436,7 +443,7 @@ async function migrateOne54(id){
    if(current.exists)throw Error('Ya existe una copia protegida con este identificador');
    const now=firebase.firestore.FieldValue.serverTimestamp();
    tx.set(doc,{concept:String(x.concept).trim().slice(0,200),amountCents,date:x.date,cat:String(x.cat||'Otros').slice(0,80),type:x.type,ownerUid:authUid,ownerRole:role,version:1,createdAt:now,updatedAt:now});
-   tx.set(aud,{movementId:mid,version:1,action:'create',actorUid:authUid,concept:String(x.concept).trim().slice(0,200),amountCents,createdAt:now});
+   tx.set(aud,{movementId:mid,version:1,action:'create',actorUid:authUid,concept:String(x.concept).trim().slice(0,200),amountCents,date:x.date,cat:String(x.cat||'Otros').slice(0,80),type:x.type,createdAt:now});
   });
   alert('Migrado con auditoría. Espera la sincronización y comprueba el total.');
  }catch(e){alert('No se migró: '+e.message)}
@@ -483,7 +490,7 @@ function diagnostic52(){
  const a=integrity52(),f=combinedFinance48(),cent=x=>Math.round(x*100);
  const expected=cent(f.old.x)+cent(f.extra),shown=cent(f.expenses);
  const checks=[['Sesión y hogar',!!homeId&&!!authUid],['Sin error de sincronización',syncStates62.size===4&&!syncError44&&!syncPending44],['Importes del Panel coinciden',expected===shown],['IDs auditados únicos',!a.duplicates.length],['Movimientos auditados válidos',!a.invalid.length],['Auditoría de última versión presente',!a.missingAudit.length],['Sin posibles duplicados entre libros',!a.overlaps.length],['Pagadores históricos identificados',!a.unknown.length]];
- return `<div class="card"><h3>Beta 62 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
+ return `<div class="card"><h3>Beta 70 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
  <p class="mu">Históricos: ${a.old} · Auditados: ${a.newCount} · Posibles duplicados: ${a.overlaps.length} · Auditorías ausentes: ${a.missingAudit.length}</p>
  <p class="mu">Este diagnóstico comprueba los datos descargados y la interfaz. No certifica las reglas de seguridad del servidor ni realiza una migración.</p>
  <button class="btn g" onclick="migrationPlan52()">Descargar plan de migración</button> <button class="btn" onclick="exportComplete50()">Descargar respaldo conjunto</button></div>`;
@@ -501,10 +508,10 @@ function exportComplete50(){
  if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
  if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
  const payload={schema:'contabpareja-backup-completo-beta55',exportedAt:new Date().toISOString(),month:ym,homeId,
- legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53)},
+ legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53),proposals:structuredClone(suggestions41),decisions:structuredClone(events42)},
  checks:{legacyExpenses:(DB.exp||[]).length,protectedRecords:protected43.length,auditEvents:protectedEvents43.length,disputes:disputes43.length,integrity:integrity52()},
  notice:'Respaldo de los datos cargados en este dispositivo. No restaurar automáticamente. Verificar sincronización y pertenencia al hogar antes de usar.'};
- dl('ContabPareja_Respaldo_Completo_Beta55_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+ dl('ContabPareja_Respaldo_Completo_Beta70_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
 }
 function exportProtected44(){
  if(!homeId||!authUid)return alert('Conecta tu hogar');
@@ -807,11 +814,11 @@ function form(title,fs,v,onSave,onDel){
   document.body.appendChild(d);
   const close=()=>d.remove();
   d.onclick=e=>{if(e.target===d)close()};
-  $('#no').onclick=close;
-  if(onDel)$('#del').onclick=()=>{if(confirm('¿Borrar definitivamente?')){onDel();close()}};
-  $('#ok').onclick=()=>{
+  d.querySelector('#no').onclick=close;
+  if(onDel)d.querySelector('#del').onclick=()=>{if(confirm('¿Borrar definitivamente?')){onDel();close()}};
+  d.querySelector('#ok').onclick=async()=>{
     const o={};d.querySelectorAll('[name]').forEach(e=>o[e.name]=e.type==='number'?(parseFloat(e.value)||0):e.type==='checkbox'?e.checked:e.value);
-    if(onSave(o)!==false)close();
+    const btn=d.querySelector('#ok');if(btn.disabled)return;btn.disabled=true;try{if(await onSave(o)!==false)close();}catch(e){alert('No se pudo guardar: '+e.message);}finally{btn.disabled=false;}
   };
 }
 const bankOpts=()=>[['','Sin asignar'],...DB.accounts.map(a=>[a.id,esc(a.name)])];
