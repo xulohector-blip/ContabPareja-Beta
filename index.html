@@ -341,10 +341,10 @@ function migrationPreview47(){const legacy=DB.exp||[],old=legacy.filter(x=>x.dat
  const normalized=x=>searchNorm20(x.concept)+'|'+x.date+'|'+Math.round(Number(x.amount)*100);
  const verified=new Set(protected43.map(x=>normalized({concept:x.concept,date:x.date,amount:x.amountCents/100})));
  const dup=old.filter(x=>verified.has(normalized(x)));
- return `<div class="card"><h3>🧳 Preparación de migración · Beta 50</h3><p>Movimientos históricos del mes: <b>${old.length}</b> · Posibles duplicados exactos: <b>${dup.length}</b></p><p class="mu">Esta revisión no modifica ni elimina datos. La migración automática queda bloqueada hasta confirmar propietario, importes y respaldo.</p><button class="btn g" onclick="exportProtected44()">Respaldar libro auditado</button> <button class="btn g" onclick="exportLegacy47()">Respaldar libro histórico</button> <button class="btn" onclick="exportComplete50()">Descargar copia conjunta Beta 50</button></div>`;
+ return `<div class="card"><h3>🧳 Preparación de migración · Beta 51</h3><p>Movimientos históricos del mes: <b>${old.length}</b> · Posibles duplicados exactos: <b>${dup.length}</b></p><p class="mu">Esta revisión no modifica ni elimina datos. La migración automática queda bloqueada hasta confirmar propietario, importes y respaldo.</p><button class="btn g" onclick="exportProtected44()">Respaldar libro auditado</button> <button class="btn g" onclick="exportLegacy47()">Respaldar libro histórico</button> <button class="btn" onclick="exportComplete50()">Descargar copia conjunta Beta 51</button></div>`;
 }
 function exportLegacy47(){if(!homeId)return alert('Conecta tu hogar');dl('ContabPareja_Historico_Beta47_'+ym+'.json',JSON.stringify({schema:'contabpareja-historico-backup',exportedAt:new Date().toISOString(),month:ym,data:DB},null,2),'application/json');}
-/* Beta 50: respaldo integral sin modificar los datos almacenados. */
+/* Beta 51: respaldo integral sin modificar los datos almacenados. */
 function exportComplete50(){
  if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
  if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
@@ -507,11 +507,11 @@ function consolidatedPanel46(legacySum){
  const verified=t.viewTotal/100,combined=legacy+verified;
  const open=pendingDisputes47();
  return `<div class="card" style="border:1px solid #22c7b5">
- <h3>📊 Beta 50 · Resumen consolidado de gastos variables</h3>
+ <h3>📊 Beta 51 · Resumen consolidado de gastos variables</h3>
  <div class="row"><span>Históricos (sin migrar)</span><b>${eur(legacy)}</b></div>
  <div class="row"><span>Nuevos con auditoría</span><b>${eur(verified)}</b></div>
  <div class="row"><span><b>Total orientativo de esta vista</b></span><b>${eur(combined)}</b></div>
- <small>Los gastos nuevos se incluyen una sola vez. Este total es informativo: todavía no sustituye el presupuesto ni la liquidación anterior. En vistas personales, los gastos compartidos nuevos se reparten por céntimos.</small>
+ <small>Los gastos nuevos se incluyen una sola vez. Este total ya se refleja en los importes principales del Panel; el libro histórico sigue sin migrar. En vistas personales, los gastos compartidos nuevos se reparten por céntimos.</small>
  ${open.length?`<p>⚠️ ${open.length} impugnación(es) recibida(s) pendientes de revisión.</p>`:''}
  <p><button class="btn g" onclick="tab='movs';render()">Ver y revisar movimientos</button></p></div>`;
 }
@@ -541,7 +541,7 @@ function combinedFinanceCard48(){
  const desc=f.debt>0.005?`${NAMES.J} debe ${eur(f.debt)} a ${NAMES.S}`:
   f.debt<-.005?`${NAMES.S} debe ${eur(-f.debt)} a ${NAMES.J}`:'Sin deuda pendiente calculada';
  return `<div class="card" style="border:1px solid #22c7b5">
- <h3>Beta 50 · Balance consolidado (vista previa)</h3>
+ <h3>Beta 51 · Balance consolidado (vista previa)</h3>
  <div class="row"><span>Gastos variables antiguos</span><b>${eur(f.old.x)}</b></div>
  <div class="row"><span>Gastos auditados nuevos</span><b>${eur(f.extra)}</b></div>
  <div class="row"><span>Total de gastos variables</span><b>${eur(f.expenses)}</b></div>
@@ -551,18 +551,21 @@ function combinedFinanceCard48(){
  </div>`;
 }
 function pHome(){
-  const s=sum(ym,view),it=items(ym),st=settle(ym),d=st.d,ab=Math.abs(d);
+  const s=sum(ym,view),it=items(ym),st=settle(ym),f=combinedFinance48(),d=f.debt,ab=Math.abs(d);
+  const t=protectedTotals46(); const extra=t.viewTotal/100;
   let sc=0,ind=0;it.forEach(i=>{const a=eV(i,view);i.type==='C'?sc+=a:ind+=a});
   const who=d>.005?`${NAMES.J} debe ${eur(ab)} a ${NAMES.S}`:d<-.005?`${NAMES.S} debe ${eur(ab)} a ${NAMES.J}`:'Estáis en paz';
   const done=DB.settled[ym];
-  return `${homeId?`<div class="card"><b>Gastos nuevos auditados · ${esc(ym)}</b><p>${eur(protected43.filter(x=>x.date?.startsWith(ym)&&(view==='C'||x.type==='C'||x.ownerRole===view)).reduce((a,x)=>a+x.amountCents,0)/100)}</p><small>Separados de los importes históricos inferiores para evitar duplicidades. No forman parte aún de la liquidación.</small><p><button class="btn" onclick="tab='movs';render()">Ver movimientos</button></p></div>`:''}${homeId?consolidatedPanel46(s)+combinedFinanceCard48():''}${bankAlerts()}<div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',s.x],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
-  <div class="card big"><small>Disponible según presupuesto</small><b class="${s.bal<0?'neg':'pos'}">${eur(s.bal)}</b></div>
-  <div class="card"><small>${view==='C'?'Compartidos':'Compartidos (tu parte)'}: <b>${eur(sc)}</b> · Individuales: <b>${eur(ind)}</b></small></div>
+  return `${homeId?`<div class="card"><b>Gastos auditados · ${esc(ym)}</b><p>${eur(extra)}</p><small>Incluidos en los importes principales del Panel. Se mantienen en el libro protegido con su auditoría.</small><p><button class="btn" onclick="tab='movs';render()">Ver movimientos</button></p></div>`:''}${bankAlerts()}<div class="grid">${[['Ingresos',s.inc],['Gastos fijos',s.f],['Gastos variables',f.expenses],['Ahorro',s.sv]].map(a=>`<div class="card"><small>${a[0]}</small><b>${eur(a[1])}</b></div>`).join('')}</div>
+  <div class="card big"><small>Disponible según presupuesto</small><b class="${f.balance<0?'neg':'pos'}">${eur(f.balance)}</b></div>
+  <div class="card"><small>${view==='C'?'Compartidos':'Compartidos (tu parte)'}: <b>${eur(sc + (view==='C'?t.shared/100:t.share/100))}</b> · Individuales: <b>${eur(ind + (view==='C'?(t.total-t.shared)/100:t.mine/100))}</b></small></div>
   <div class="card"><h3>Liquidación de gastos compartidos</h3>
-  <p class="mu">${NAMES.S} ha pagado ${eur(st.ps)} · ${NAMES.J} ${eur(st.pj)}</p>
+  <p class="mu">${NAMES.S} ha pagado ${eur(st.ps + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='S').reduce((n,x)=>n+x.amountCents,0)/100)} · ${NAMES.J} ${eur(st.pj + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='J').reduce((n,x)=>n+x.amountCents,0)/100)}</p>
   <p style="font-size:17px;font-weight:700;${done?'text-decoration:line-through;opacity:.6':''}">${who}</p>
-  <p class="mu">Deuda generada: ${eur(Math.abs(st.gross))} · Liquidaciones registradas: ${eur(Math.abs(st.paid))}. El registro de liquidación no modifica ingresos ni gastos.</p>
-  ${ab>.005?`<details><summary>Registrar pago parcial o total</summary><label>Quién paga<select id="debtFrom"><option value="${d>0?'J':'S'}">${NAMES[d>0?'J':'S']}</option></select></label><label>Importe (€)<input id="debtAmount" type="number" step="0.01" min="0.01" max="${ab.toFixed(2)}" placeholder="${ab.toFixed(2)}"></label><label>Fecha<input id="debtDate" type="date" value="${today()}"></label><p class="mu">Registra la liquidación de deuda. No se creará un movimiento bancario; coteja después el Bizum con el extracto.</p><button class="btn" onclick="recordDebtPayment()">Registrar liquidación</button></details>`:''}
+  <p class="mu">Deuda generada (antes de pagos): ${eur(Math.abs(st.gross + (f.debt-st.d)))} · Liquidaciones registradas: ${eur(Math.abs(st.paid))}. El registro de liquidación no modifica ingresos ni gastos.</p>
+  <p class="mu">Beta 51: liquidación calculada con ambos libros. Los gastos auditados compartidos se reparten al 50 %. Los pagos se siguen registrando en el libro histórico; verifica su conciliación antes de registrarlos.</p>
+  ${Math.abs(d-st.d)<.005&&ab>.005?`<details><summary>Registrar pago parcial o total</summary><label>Quién paga<select id="debtFrom"><option value="${d>0?'J':'S'}">${NAMES[d>0?'J':'S']}</option></select></label><label>Importe (€)<input id="debtAmount" type="number" step="0.01" min="0.01" max="${ab.toFixed(2)}" placeholder="${ab.toFixed(2)}"></label><label>Fecha<input id="debtDate" type="date" value="${today()}"></label><p class="mu">Registra la liquidación de deuda. No se creará un movimiento bancario; coteja después el Bizum con el extracto.</p><button class="btn" onclick="recordDebtPayment()">Registrar liquidación</button></details>`:''}
+  ${Math.abs(d-st.d)>=.005?'<p class="mu">⚠ Registro de pagos temporalmente bloqueado si la deuda incluye gastos auditados compartidos. Se requiere adaptar el asiento de liquidación.</p>':''}
   ${st.payments.length?`<details><summary>Liquidaciones registradas (${st.payments.length})</summary>${st.payments.map(p=>`<div class="row"><span>${esc(p.date)} · ${NAMES[p.from]} → ${NAMES[p.to]} · ${eur(p.amount)}<small>${p.bizumKey?'Bizum conciliado · sin doble contabilización':'Sin conciliar con extracto'}</small></span><button class="btn g" onclick="deleteDebtPayment('${p.id}')">Eliminar</button></div>`).join('')}</details>`:''}
   ${done?'<p class="mu">⚠ Hay una marca de deuda saldada de una versión anterior. Comprueba su efecto antes de registrar nuevos pagos.</p>':''}</div>`;
 }
@@ -571,7 +574,7 @@ function pHome(){
 const searchNorm20=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function pMovs(){
   const o=(a,k)=>`<option value="">${k}</option>`+a.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${[q.cat,q.p,q.ty].includes(v)?'selected':''}>${esc(l)}</option>`;}).join('');
-  return `${homeId?'<div class="card"><b>Movimientos con permisos por usuario · Beta 50</b><p class="mu">Los nuevos gastos se registran con identidad y auditoría. Los antiguos están bloqueados contra cambios hasta migrarlos con titularidad verificada.</p><button class="btn" onclick="newProtected43()">+ Añadir gasto</button> <button class="btn g" onclick="exportComplete50()">Exportar copia completa</button></div>':''}<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
+  return `${homeId?'<div class="card"><b>Movimientos con permisos por usuario · Beta 51</b><p class="mu">Los nuevos gastos se registran con identidad y auditoría. Los antiguos están bloqueados contra cambios hasta migrarlos con titularidad verificada.</p><button class="btn" onclick="newProtected43()">+ Añadir gasto</button> <button class="btn g" onclick="exportComplete50()">Exportar copia completa</button></div>':''}<div class="chips">${DB.tpl.map(t=>`<button onclick="tplGo('${t.id}')">⚡ ${esc(t.name)}</button>`).join('')}</div>
   <input type="search" placeholder="Buscar (ej. Carrefour)" value="${esc(q.t)}" id="movementSearch20">
   <div class="f2" style="margin:8px 0"><select onchange="q.cat=this.value;renderMovementList20()">${o(ALLC,'Categoría')}</select>
   <select onchange="q.p=this.value;renderMovementList20()">${o(PS,'Pagador')}</select>
