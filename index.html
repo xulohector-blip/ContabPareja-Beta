@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>ContabPareja Beta 70 · Contabilidad diaria</title>
+<title>ContabPareja Beta 71 · Contabilidad diaria</title>
 <link rel="manifest" id="mf">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -72,7 +72,7 @@ header{position:relative;padding-top:27px}
 </head>
 <body>
 <header>
-  <span class="version-label" aria-label="Versión instalada">Beta 70</span>
+  <span class="version-label" aria-label="Versión instalada">Beta 71</span>
   <div class="seg" id="seg"></div>
   <div class="top">
     <button class="ib" onclick="mv(-1)" aria-label="Mes anterior">‹</button>
@@ -85,7 +85,7 @@ header{position:relative;padding-top:27px}
 <button class="fab" type="button" onclick="openQuickExpense40(event)" aria-label="Añadir gasto">+</button>
 <nav id="nav"></nav>
 <div class="login" id="login" hidden><div class="card">
-  <h3>ContabPareja · Beta 70</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
+  <h3>ContabPareja · Beta 71</h3><small>Accede con tu cuenta individual para utilizar tu hogar.</small>
   <label>Correo<input id="em" type="email" autocomplete="username"></label>
   <label>Contraseña<div style="display:flex;gap:8px;align-items:center"><input id="pw" type="password" autocomplete="current-password" style="flex:1;min-width:0"><button type="button" class="btn g" id="pw-eye" onclick="togglePassword60()" aria-label="Mostrar contraseña" aria-pressed="false">👁 Ver</button></div></label><p><button class="btn g" type="button" onclick="resetPassword60()">¿Has olvidado tu contraseña?</button></p>
   <div class="f2"><button class="btn" onclick="login(0)">Entrar</button><button class="btn g" onclick="login(1)">Crear cuenta</button></div>
@@ -95,9 +95,10 @@ header{position:relative;padding-top:27px}
 
 <script>
 /* ===== Constantes y utilidades ===== */
-const CATS=['Supermercado','Gasolina','Ocio','Restauración','Mascotas','Hogar','Internet/Móvil','Suministros','Seguros','Vivienda','Suscripciones','Cuidado personal','Financiación','Compras','Ropa','Afiliaciones','Loterías','Otros'];
-const FCATS=['Vivienda','Suministros','Internet/Móvil','Seguros','Suscripciones','Gimnasio','Otros'];
-const ALLC=[...new Set([...CATS,...FCATS])];
+const sortCats71=a=>a.slice().sort((x,y)=>x===y?0:x==='Otros'?1:y==='Otros'?-1:x.localeCompare(y,'es'));
+const CATS=sortCats71(['Supermercado','Gasolina','Ocio','Restauración','Mascotas','Hogar','Internet/Móvil','Suministros','Seguros','Vivienda','Suscripciones','Cuidado personal','Financiación','Compras','Ropa','Afiliaciones','Loterías','Otros']);
+const FCATS=sortCats71(['Vivienda','Suministros','Internet/Móvil','Seguros','Suscripciones','Gimnasio','Otros']);
+const ALLC=sortCats71([...new Set([...CATS,...FCATS])]);
 const NAMES={S:'Persona 1',J:'Persona 2',C:'Conjunto'};
 const PS=[['S','Persona 1'],['J','Persona 2']],PSC=[...PS,['C','Conjunto']];
 const TY=[['C','Compartido'],['I','Individual']];
@@ -307,7 +308,7 @@ function history60(id){
  const d=document.createElement('div');d.className='md';
  const fields=[['concept','Concepto'],['amountCents','Importe'],['date','Fecha'],['cat','Categoría'],['type','Tipo']];
  const fmt=(k,v)=>v==null?'No registrado':k==='amountCents'?eur(v/100):k==='type'?(v==='C'?'Compartido':'Individual'):String(v);
- d.innerHTML=`<div class="sheet" role="dialog" aria-label="Historial"><h3>Historial · ${esc(x.concept)}</h3><p class="mu">Los campos antiguos no registrados no se reconstruyen.</p>${events.map((a,i)=>`<div class="card"><b>Versión ${esc(a.version)} · ${a.action==='create'?'Creación':'Modificación'}</b><p class="mu">${esc(a.createdAt?.toDate?.()?.toLocaleString('es-ES')||'Fecha pendiente')} · ${esc(NAMES[homeMeta?.roles?.[a.actorUid]]||'Usuario registrado')}</p>${fields.map(([k,label])=>`<div class="row"><span>${label}</span><span>${i?esc(fmt(k,events[i-1][k]))+' → ':''}${esc(fmt(k,a[k]))}</span></div>`).join('')}</div>`).join('')||'<p>Sin auditoría descargada.</p>'}<button class="btn g" data-close>Cerrar</button></div>`;
+ d.innerHTML=`<div class="sheet" role="dialog" aria-label="Historial"><h3>Historial · ${esc(x.concept)}</h3><p class="mu">Los campos antiguos no registrados no se reconstruyen.</p>${events.map((a,i)=>`<div class="card"><b>Versión ${esc(a.version)} · ${a.action==='create'?'Creación':'Modificación'}</b><p class="mu">${esc(a.createdAt?.toDate?.()?.toLocaleString('es-ES')||'Fecha pendiente')} · ${esc(NAMES[homeMeta?.roles?.[a.actorUid]]||'Usuario registrado')}</p>${fields.map(([k,label])=>`<div class="row"><span>${label}</span><span>${i&&events[i-1][k]!==a[k]?esc(fmt(k,events[i-1][k]))+' → ':''}${esc(fmt(k,a[k]))}</span></div>`).join('')}</div>`).join('')||'<p>Sin auditoría descargada.</p>'}<button class="btn g" data-close>Cerrar</button></div>`;
  document.body.appendChild(d);d.querySelector('[data-close]').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};
 }
 function login(create){
@@ -417,9 +418,9 @@ async function recordSettlement53(){
 function settlementBox53(){
  const f=combinedFinance48(),d=Math.round(f.debt*100),mine=currentRole41()===(d>0?'J':'S');
  return `<details class="card"><summary>Liquidaciones auditadas (${payments53(ym).length})</summary>
- <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 70: no se admite otro pago del mismo usuario, importe y fecha. Los clientes Beta 70 coordinan los pagos mediante una revisión mensual. No es una comprobación bancaria ni protege frente a clientes antiguos.</p>
+ <p class="mu">Los pagos se guardan como documentos inmutables. No son justificantes bancarios. No modifican ingresos ni gastos. Beta 71: no se admite otro pago del mismo usuario, importe y fecha. Los clientes Beta 71 coordinan los pagos mediante una revisión mensual. No es una comprobación bancaria ni protege frente a clientes antiguos.</p>
  ${payments53(ym).map(p=>`<div class="row"><span>${esc(p.date)} · ${esc(NAMES[p.fromRole])} → ${esc(NAMES[p.toRole])}</span><b>${eur(p.amountCents/100)}</b></div>`).join('')||'<p class="mu">Sin pagos registrados.</p>'}
- ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:`<p class="mu">Solo ${esc(NAMES[d>0?'J':'S'])} puede registrar el pago de esta deuda.</p>`}
+ ${mine&&d?`<label>Importe (€)<input id="pay53" type="number" min="0.01" max="${(Math.abs(d)/100).toFixed(2)}" step="0.01"></label><label>Fecha<input id="paydate53" type="date" value="${today()}"></label><button class="btn g" onclick="document.getElementById('pay53').value=document.getElementById('pay53').max">Importe total pendiente</button> <button class="btn" onclick="recordSettlement53()">Registrar pago declarado</button>`:`<p class="mu">Solo ${esc(NAMES[d>0?'J':'S'])} puede registrar el pago de esta deuda.</p>`}
  </details>`;
 }
 /* Beta 55: migración transaccional sin borrar originales.
@@ -490,10 +491,10 @@ function diagnostic52(){
  const a=integrity52(),f=combinedFinance48(),cent=x=>Math.round(x*100);
  const expected=cent(f.old.x)+cent(f.extra),shown=cent(f.expenses);
  const checks=[['Sesión y hogar',!!homeId&&!!authUid],['Sin error de sincronización',syncStates62.size===4&&!syncError44&&!syncPending44],['Importes del Panel coinciden',expected===shown],['IDs auditados únicos',!a.duplicates.length],['Movimientos auditados válidos',!a.invalid.length],['Auditoría de última versión presente',!a.missingAudit.length],['Sin posibles duplicados entre libros',!a.overlaps.length],['Pagadores históricos identificados',!a.unknown.length]];
- return `<div class="card"><h3>Beta 70 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
+ return `<div class="card"><h3>Beta 71 · Diagnóstico y preparación</h3>${checks.map(([name,ok])=>`<div class="row"><span>${esc(name)}</span><b>${ok?'✓':'⚠ Revisar'}</b></div>`).join('')}
  <p class="mu">Históricos: ${a.old} · Auditados: ${a.newCount} · Posibles duplicados: ${a.overlaps.length} · Auditorías ausentes: ${a.missingAudit.length}</p>
  <p class="mu">Este diagnóstico comprueba los datos descargados y la interfaz. No certifica las reglas de seguridad del servidor ni realiza una migración.</p>
- <button class="btn g" onclick="migrationPlan52()">Descargar plan de migración</button> <button class="btn" onclick="exportComplete50()">Descargar respaldo conjunto</button></div>`;
+ <button class="btn g" onclick="migrationPlan52()">Descargar plan de migración</button> <button class="btn" onclick="exportComplete50()">Descargar respaldo conjunto</button> <button class="btn g" onclick="checkBackup71()">Verificar respaldo</button></div>`;
 }
 function migrationPreview47(){const legacy=DB.exp||[],old=legacy.filter(x=>x.date?.startsWith(ym)&&!migrated54(x));
  const normalized=x=>searchNorm20(x.concept)+'|'+x.date+'|'+Math.round(Number(x.amount)*100);
@@ -504,6 +505,18 @@ function migrationPreview47(){const legacy=DB.exp||[],old=legacy.filter(x=>x.dat
 }
 function exportLegacy47(){if(!homeId)return alert('Conecta tu hogar');dl('ContabPareja_Historico_Beta47_'+ym+'.json',JSON.stringify({schema:'contabpareja-historico-backup',exportedAt:new Date().toISOString(),month:ym,data:DB},null,2),'application/json');}
 /* Beta 55: respaldo integral sin modificar los datos almacenados. */
+function inspectBackup71(b,home){
+ if(!b||b.schema!=='contabpareja-backup-completo-beta55'||b.homeId!==home||!b.legacy||!b.protected)throw Error('Formato incompatible o respaldo de otro hogar.');
+ const {records,audit,disputes,settlements}=b.protected;
+ if(![records,audit,disputes,settlements].every(Array.isArray))throw Error('Faltan colecciones obligatorias.');
+ const ids=new Set(), keys=new Set(audit.map(a=>a.movementId+'_'+a.version));
+ for(const r of records){if(!r.id||ids.has(r.id)||!Number.isSafeInteger(r.amountCents)||r.amountCents<=0||!Number.isInteger(r.version)||r.version<1||!keys.has(r.id+'_'+r.version))throw Error('Movimiento duplicado, inválido o sin última auditoría.');ids.add(r.id);}
+ return {records:records.length,audit:audit.length,disputes:disputes.length,settlements:settlements.length};
+}
+function checkBackup71(){
+ if(!homeId)return alert('Conecta tu hogar.');const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+ input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(file.size>20000000)throw Error('Archivo demasiado grande.');const result=inspectBackup71(JSON.parse(await file.text()),homeId);alert('Estructura básica válida para este hogar. Movimientos: '+result.records+'; auditorías: '+result.audit+'; impugnaciones: '+result.disputes+'; liquidaciones: '+result.settlements+'. No se han restaurado datos ni certificado su autenticidad.');}catch(e){alert('Respaldo no validado: '+e.message);}};input.click();
+}
 function exportComplete50(){
  if(!homeId||!authUid)return alert('Conecta tu hogar antes de exportar.');
  if(syncPending44||syncError44)return alert('Espera a que termine la sincronización con Firebase y revisa los errores antes de exportar.');
@@ -511,7 +524,7 @@ function exportComplete50(){
  legacy:structuredClone(DB),protected:{records:structuredClone(protected43),audit:structuredClone(protectedEvents43),disputes:structuredClone(disputes43),settlements:structuredClone(settlements53),proposals:structuredClone(suggestions41),decisions:structuredClone(events42)},
  checks:{legacyExpenses:(DB.exp||[]).length,protectedRecords:protected43.length,auditEvents:protectedEvents43.length,disputes:disputes43.length,integrity:integrity52()},
  notice:'Respaldo de los datos cargados en este dispositivo. No restaurar automáticamente. Verificar sincronización y pertenencia al hogar antes de usar.'};
- dl('ContabPareja_Respaldo_Completo_Beta70_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
+ dl('ContabPareja_Respaldo_Completo_Beta71_'+ym+'.json',JSON.stringify(payload,null,2),'application/json');
 }
 function exportProtected44(){
  if(!homeId||!authUid)return alert('Conecta tu hogar');
@@ -772,7 +785,7 @@ function pHome(){
   <p class="mu">${NAMES.S} ha pagado ${eur(st.ps + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='S').reduce((n,x)=>n+x.amountCents,0)/100)} · ${NAMES.J} ${eur(st.pj + t.rows.filter(x=>x.type==='C'&&x.ownerRole==='J').reduce((n,x)=>n+x.amountCents,0)/100)}</p>
   <p style="font-size:17px;font-weight:700;${done?'text-decoration:line-through;opacity:.6':''}">${who}</p>
   <p class="mu">Deuda generada (antes de pagos): ${eur(Math.abs(st.gross + (f.debt-st.d)))} · Liquidaciones registradas: ${eur(Math.abs(st.paid))}. El registro de liquidación no modifica ingresos ni gastos.</p>
-  <p class="mu">Liquidación calculada con gastos históricos pendientes y auditados. Los gastos auditados compartidos se reparten al 50 %. Los pagos se siguen registrando en el libro histórico; verifica su conciliación antes de registrarlos.</p>
+  <p class="mu">Liquidación calculada con gastos históricos pendientes y auditados. Los gastos auditados compartidos se reparten al 50 %. Los nuevos pagos se registran en Liquidaciones auditadas; verifica su conciliación antes de registrarlos.</p>
   ${false?`<details><summary>Registrar pago parcial o total</summary><label>Quién paga<select id="debtFrom"><option value="${d>0?'J':'S'}">${NAMES[d>0?'J':'S']}</option></select></label><label>Importe (€)<input id="debtAmount" type="number" step="0.01" min="0.01" max="${ab.toFixed(2)}" placeholder="${ab.toFixed(2)}"></label><label>Fecha<input id="debtDate" type="date" value="${today()}"></label><p class="mu">Registra la liquidación de deuda. No se creará un movimiento bancario; coteja después el Bizum con el extracto.</p><button class="btn" onclick="recordDebtPayment()">Registrar liquidación</button></details>`:''}
   ${Math.abs(d-st.d)>=.005?'<p class="mu">Los pagos declarados se registran en «Liquidaciones auditadas».</p>':''}
   ${st.payments.length?`<details><summary>Liquidaciones registradas (${st.payments.length})</summary>${st.payments.map(p=>`<div class="row"><span>${esc(p.date)} · ${NAMES[p.from]} → ${NAMES[p.to]} · ${eur(p.amount)}<small>${p.bizumKey?'Bizum conciliado · sin doble contabilización':'Sin conciliar con extracto'}</small></span><button class="btn g" onclick="deleteDebtPayment('${p.id}')">Eliminar</button></div>`).join('')}</details>`:''}
